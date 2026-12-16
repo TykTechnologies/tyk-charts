@@ -140,6 +140,23 @@ spec:
       - name: gateway-{{ .Chart.Name }}
         image: "{{ .Values.global.imageRegistry }}{{ .Values.gateway.image.repository }}:{{ .Values.gateway.image.tag }}"
         imagePullPolicy: {{ .Values.gateway.image.pullPolicy }}
+        {{- range $field := list "command" "args" }}
+        {{- if hasKey $.Values.gateway $field }}
+        {{- $values := get $.Values.gateway $field }}
+        {{- if not (kindIs "slice" $values) }}
+        {{- fail (printf "gateway.%s must be a list of strings" $field) }}
+        {{- end }}
+        {{- range $index, $value := $values }}
+        {{- if not (kindIs "string" $value) }}
+        {{- fail (printf "gateway.%s[%d] must be a string" $field $index) }}
+        {{- end }}
+        {{- end }}
+        {{- if $values }}
+        {{ $field }}:
+          {{- toYaml $values | nindent 10 }}
+        {{- end }}
+        {{- end }}
+        {{- end }}
         {{- $csc := .Values.gateway.containerSecurityContext }}
         {{- if and $csc (or (not (hasKey ($csc | default dict) "enabled")) $csc.enabled) (gt (len (omit $csc "enabled")) 0) }}
         securityContext:
