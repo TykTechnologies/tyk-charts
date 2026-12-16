@@ -325,6 +325,11 @@ gateway:
     # image pull policy for Tyk Gateway
     pullPolicy: IfNotPresent
 
+  # Override the Gateway image's entrypoint and arguments independently.
+  # Each value is a list of strings. Empty lists omit the corresponding field.
+  command: []
+  args: []
+
   initContainers:
     # image configuration for the initContainer that setups up the tyk directory structure
     setupDirectories:

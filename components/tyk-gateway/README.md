@@ -90,6 +90,23 @@ helm show values tyk-helm/tyk-gateway > values.yaml
 You can update any value in your local values.yaml file and use `-f [filename]` flag to override default values during installation. 
 Alternatively, you can use `--set` flag to set it in Tyk installation.
 
+### Override the Gateway startup command and arguments
+
+Set `gateway.command` to override the image entrypoint or `gateway.args` to
+override its default arguments. Both values are lists of strings and default
+to `[]`. The chart omits each field independently when its list is empty.
+
+These example values start the binary directly in a custom Gateway image.
+
+```yaml
+gateway:
+  image:
+    repository: example.com/custom-gateway
+    tag: v5.13.5
+  command: ["/opt/tyk-gateway/tyk"]
+  args: ["--conf=/opt/tyk-gateway/tyk.conf"]
+```
+
 ### Set Redis connection details (Required)
 Tyk uses Redis for distributed rate-limiting and token storage. You may set `global.redis.addr` and `global.redis.pass` with redis connection string and password respectively.
 

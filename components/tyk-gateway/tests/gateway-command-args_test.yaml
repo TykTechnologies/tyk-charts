@@ -1,0 +1,59 @@
+# yaml-language-server: $schema=https://raw.githubusercontent.com/helm-unittest/helm-unittest/main/schema/helm-testsuite.json
+suite: Gateway container startup overrides
+templates:
+  - deployment-gw-repset.yaml
+  - secrets.yaml
+tests:
+  - it: omits command and args by default
+    template: deployment-gw-repset.yaml
+    asserts:
+      - notExists:
+          path: spec.template.spec.containers[0].command
+      - notExists:
+          path: spec.template.spec.containers[0].args
+
+  - it: omits command and args when both lists are explicitly empty
+    set:
+      gateway.command: []
+      gateway.args: []
+    template: deployment-gw-repset.yaml
+    asserts:
+      - notExists:
+          path: spec.template.spec.containers[0].command
+      - notExists:
+          path: spec.template.spec.containers[0].args
+
+  - it: renders only command when command is set
+    set:
+      gateway.command: ["/opt/tyk-gateway/tyk"]
+    template: deployment-gw-repset.yaml
+    asserts:
+      - equal:
+          path: spec.template.spec.containers[0].command
+          value: ["/opt/tyk-gateway/tyk"]
+      - notExists:
+          path: spec.template.spec.containers[0].args
+
+  - it: renders only args when args is set
+    set:
+      gateway.args: ["--conf=/opt/tyk-gateway/tyk.conf"]
+    template: deployment-gw-repset.yaml
+    asserts:
+      - notExists:
+          path: spec.template.spec.containers[0].command
+      - equal:
+          path: spec.template.spec.containers[0].args
+          value: ["--conf=/opt/tyk-gateway/tyk.conf"]
+
+  - it: preserves every entry in both lists in order
+    set:
+      gateway.command: ["/usr/bin/env", "/opt/tyk-gateway/tyk"]
+      gateway.args: ["--conf=/opt/tyk-gateway/tyk.conf", "--label=two words", "true", ""]
+    template: deployment-gw-repset.yaml
+    asserts:
+      - equal:
+          path: spec.template.spec.containers[0].command
+          value: ["/usr/bin/env", "/opt/tyk-gateway/tyk"]
+      - equal:
+          path: spec.template.spec.containers[0].args
+          value: ["--conf=/opt/tyk-gateway/tyk.conf", "--label=two words", "true", ""]
