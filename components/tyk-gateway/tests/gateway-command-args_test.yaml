@@ -57,3 +57,28 @@ tests:
       - equal:
           path: spec.template.spec.containers[0].args
           value: ["--conf=/opt/tyk-gateway/tyk.conf", "--label=two words", "true", ""]
+
+  - it: rejects a scalar command
+    set:
+      gateway.command: "/opt/tyk-gateway/tyk"
+    template: deployment-gw-repset.yaml
+    asserts:
+      - failedTemplate:
+          errorMessage: gateway.command must be a list of strings
+
+  - it: rejects a map of args
+    set:
+      gateway.args:
+        conf: "/opt/tyk-gateway/tyk.conf"
+    template: deployment-gw-repset.yaml
+    asserts:
+      - failedTemplate:
+          errorMessage: gateway.args must be a list of strings
+
+  - it: rejects non-string list entries
+    set:
+      gateway.args: ["--conf=/opt/tyk-gateway/tyk.conf", 42]
+    template: deployment-gw-repset.yaml
+    asserts:
+      - failedTemplate:
+          errorMessage: gateway.args[1] must be a string
