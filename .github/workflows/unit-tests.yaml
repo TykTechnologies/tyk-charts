@@ -48,8 +48,8 @@ jobs:
           done
 
       - name: Set up unit tests
-        # TODO: Pin helm plugin to a release tag instead of default branch
-        run: helm plugin install https://github.com/helm-unittest/helm-unittest.git --version v0.7.2
+        # Helm 4 verifies plugins by default and cannot verify one installed from a git URL.
+        run: helm plugin install https://github.com/helm-unittest/helm-unittest.git --version v0.7.2 --verify=false
 
       - name: Run unit tests
         # Discovered rather than hardcoded so newly added suites are picked up without editing this
