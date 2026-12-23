@@ -189,6 +189,13 @@ rules:
   - tykmcpproxydefinitions/status
   - tykoasapidefinitions/status
   - tykoauthclients/status
+  - tykportalcatalogues/status
+  - tykportaloauthproviders/status
+  - tykportalorganisations/status
+  - tykportalplans/status
+  - tykportalproducts/status
+  - tykportalproviders/status
+  - tykportalteams/status
   - tykrulesets/status
   - tyksessions/status
   - tykstreamsapidefinitions/status
@@ -210,6 +217,13 @@ rules:
   - tykidentityprofiles
   - tykmcpproxydefinitions
   - tykoauthclients
+  - tykportalcatalogues
+  - tykportaloauthproviders
+  - tykportalorganisations
+  - tykportalplans
+  - tykportalproducts
+  - tykportalproviders
+  - tykportalteams
   - tykrulesets
   - tyksessions
   - tykstreamsapidefinitions
@@ -237,6 +251,13 @@ rules:
   - tykmcpproxydefinitions/finalizers
   - tykoasapidefinitions/finalizers
   - tykoauthclients/finalizers
+  - tykportalcatalogues/finalizers
+  - tykportaloauthproviders/finalizers
+  - tykportalorganisations/finalizers
+  - tykportalplans/finalizers
+  - tykportalproducts/finalizers
+  - tykportalproviders/finalizers
+  - tykportalteams/finalizers
   - tykrulesets/finalizers
   - tyksessions/finalizers
   - tykstreamsapidefinitions/finalizers
@@ -377,8 +398,8 @@ spec:
     targetPort: {{ .Values.metricsPort }}
   selector:
     control-plane: tyk-operator-controller-manager
----
 {{- if .Values.webhooks.enabled }}
+---
 apiVersion: v1
 kind: Service
 metadata:
@@ -404,7 +425,7 @@ metadata:
   name: {{ include "tyk-operator-helm.fullname" . }}-controller-manager
   namespace: {{ .Release.Namespace }}
 spec:
-  replicas: {{default 1 .Values.replicaCount }}
+  replicas: {{ default 1 .Values.replicaCount }}
   selector:
     matchLabels:
       control-plane: tyk-operator-controller-manager
@@ -437,6 +458,19 @@ spec:
           value: {{ .Values.webhooks.enabled | quote }}
         - name: GOVERNANCE_WEBHOOK_FAILURE_POLICY
           value: {{ .Values.webhooks.governanceFailurePolicy | default "Ignore" | quote }}
+{{- $portal := .Values.portal | default dict }}
+{{- if not (kindIs "invalid" $portal.resyncInterval) }}
+        - name: TYK_OPERATOR_PORTAL_RESYNCINTERVAL
+          value: {{ $portal.resyncInterval | toString | quote }}
+{{- end }}
+{{- with $portal.providerTimeout }}
+        - name: TYK_OPERATOR_PORTAL_PROVIDERTIMEOUT
+          value: {{ . | toString | quote }}
+{{- end }}
+{{- with $portal.providerDeletionPolicy }}
+        - name: TYK_OPERATOR_PORTAL_PROVIDERDELETIONPOLICY
+          value: {{ . | quote }}
+{{- end }}
 {{- with .Values.envVars }}
 {{- toYaml . | nindent 8 }}
 {{- end }}
@@ -520,8 +554,8 @@ spec:
 {{- toYaml . | nindent 6 }}
 {{- end }}
 {{- end }}
----
 {{- if and .Values.webhooks.enabled .Values.webhooks.tls.useCertManager }}
+---
 apiVersion: cert-manager.io/v1
 kind: Certificate
 metadata:
@@ -536,8 +570,8 @@ spec:
     name: {{ include "tyk-operator-helm.fullname" . }}-selfsigned-issuer
   secretName: {{ .Values.webhooks.tls.secretName }}
 {{- end }}
----
 {{- if and .Values.webhooks.enabled .Values.webhooks.tls.useCertManager }}
+---
 apiVersion: cert-manager.io/v1
 kind: Issuer
 metadata:
@@ -546,8 +580,8 @@ metadata:
 spec:
   selfSigned: {}
 {{- end }}
+{{- if .Values.serviceMonitor }}
 ---
-{{ if .Values.serviceMonitor }}
 apiVersion: monitoring.coreos.com/v1
 kind: ServiceMonitor
 metadata:
@@ -566,9 +600,9 @@ spec:
   selector:
     matchLabels:
       control-plane: tyk-operator-controller-manager
-{{ end }} 
----
+{{- end }}
 {{- if .Values.webhooks.enabled }}
+---
 apiVersion: admissionregistration.k8s.io/v1
 kind: MutatingWebhookConfiguration
 metadata:
@@ -606,8 +640,8 @@ webhooks:
     - apidefinitions
   sideEffects: None
 {{- end }}
----
 {{- if .Values.webhooks.enabled }}
+---
 apiVersion: admissionregistration.k8s.io/v1
 kind: ValidatingWebhookConfiguration
 metadata:
@@ -643,6 +677,26 @@ webhooks:
     - UPDATE
     resources:
     - apidefinitions
+  sideEffects: None
+- admissionReviewVersions:
+  - v1
+  - v1beta1
+  clientConfig:
+    service:
+      name: {{ include "tyk-operator-helm.fullname" . }}-webhook-service
+      namespace: {{ .Release.Namespace }}
+      path: /validate-tyk-tyk-io-v1alpha1-operatorcontext
+  failurePolicy: Ignore
+  name: voperatorcontext.kb.io
+  rules:
+  - apiGroups:
+    - tyk.tyk.io
+    apiVersions:
+    - v1alpha1
+    operations:
+    - UPDATE
+    resources:
+    - operatorcontexts
   sideEffects: None
 - admissionReviewVersions:
   - v1
@@ -727,6 +781,27 @@ webhooks:
     - UPDATE
     resources:
     - tykoauthclients
+  sideEffects: None
+- admissionReviewVersions:
+  - v1
+  - v1beta1
+  clientConfig:
+    service:
+      name: {{ include "tyk-operator-helm.fullname" . }}-webhook-service
+      namespace: {{ .Release.Namespace }}
+      path: /validate-tyk-tyk-io-v1alpha1-tykportalprovider
+  failurePolicy: Fail
+  name: vtykportalprovider.kb.io
+  rules:
+  - apiGroups:
+    - tyk.tyk.io
+    apiVersions:
+    - v1alpha1
+    operations:
+    - CREATE
+    - UPDATE
+    resources:
+    - tykportalproviders
   sideEffects: None
 - admissionReviewVersions:
   - v1

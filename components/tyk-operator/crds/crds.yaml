@@ -1075,13 +1075,9 @@ spec:
                   dns_discovery:
                     description: |-
                       DNSDiscovery enables dynamic discovery of upstream pods by DNS, so the
-                      gateway resolves and load balances the upstream hosts at request time.
-                      It applies to h2c (gRPC) upstreams only; the gateway ignores it for
-                      any other target scheme. EnableLoadBalancing must be set to true in
-                      order to take advantage of this feature, and service_discovery cannot
-                      be combined with it. It requires gateway and dashboard builds with
-                      dns_discovery support; no released Tyk version carries it yet, and
-                      builds without it silently drop the field.
+                      gateway resolves and load balances upstream hosts at request time. It
+                      applies only to h2c (gRPC) upstreams. Requires `enable_load_balancing`
+                      to be set to `true`, and cannot be combined with `service_discovery`.
                     properties:
                       connection_draining:
                         description: |-
@@ -1115,8 +1111,9 @@ spec:
                         description: |-
                           StaleTTL is how long the last known good addresses keep being used if
                           the resolver becomes unreachable, as a human-readable duration string
-                          (for example 300s). Empty or 0 means that known addresses will
-                          continue to be used until a lookup succeeds.
+                          (for example 300s). Empty or 0 means known addresses continue to be
+                          used until a lookup succeeds. Once that expires, requests fail with a
+                          503.
                         type: string
                     required:
                     - enabled
@@ -2040,67 +2037,137 @@ spec:
                                           properties:
                                             header_matches:
                                               additionalProperties:
+                                                description: |-
+                                                  Match rule evaluated against the request value named by its key (the header,
+                                                  query parameter, session metadata key or context variable). For path parts
+                                                  the key is not used to select a specific part: the rule is tested against
+                                                  all parts.
                                                 properties:
                                                   match_rx:
+                                                    description: Regular expression
+                                                      tested against the value.
                                                     type: string
                                                   reverse:
+                                                    description: When true, inverts
+                                                      the match. Defaults to false.
                                                     type: boolean
                                                 required:
                                                 - match_rx
                                                 type: object
+                                              description: |-
+                                                Maps an HTTP header name to a match rule tested against that header's
+                                                value. Header names are matched case insensitively.
                                               type: object
                                             path_part_matches:
                                               additionalProperties:
+                                                description: |-
+                                                  Match rule evaluated against the request value named by its key (the header,
+                                                  query parameter, session metadata key or context variable). For path parts
+                                                  the key is not used to select a specific part: the rule is tested against
+                                                  all parts.
                                                 properties:
                                                   match_rx:
+                                                    description: Regular expression
+                                                      tested against the value.
                                                     type: string
                                                   reverse:
+                                                    description: When true, inverts
+                                                      the match. Defaults to false.
                                                     type: boolean
                                                 required:
                                                 - match_rx
                                                 type: object
+                                              description: |-
+                                                A set of match rules tested against every "/"-separated part of the
+                                                request path. The map key is not used to select which part is checked;
+                                                each rule is tested against all parts.
                                               type: object
                                             payload_matches:
+                                              description: A single match rule tested
+                                                against the entire raw request body.
                                               properties:
                                                 match_rx:
+                                                  description: Regular expression
+                                                    tested against the value.
                                                   type: string
                                                 reverse:
+                                                  description: When true, inverts
+                                                    the match. Defaults to false.
                                                   type: boolean
                                               required:
                                               - match_rx
                                               type: object
                                             query_val_matches:
                                               additionalProperties:
+                                                description: |-
+                                                  Match rule evaluated against the request value named by its key (the header,
+                                                  query parameter, session metadata key or context variable). For path parts
+                                                  the key is not used to select a specific part: the rule is tested against
+                                                  all parts.
                                                 properties:
                                                   match_rx:
+                                                    description: Regular expression
+                                                      tested against the value.
                                                     type: string
                                                   reverse:
+                                                    description: When true, inverts
+                                                      the match. Defaults to false.
                                                     type: boolean
                                                 required:
                                                 - match_rx
                                                 type: object
+                                              description: |-
+                                                Maps a query parameter name to a match rule tested against that
+                                                parameter's value. Parameter names are case sensitive.
                                               type: object
                                             request_context_matches:
                                               additionalProperties:
+                                                description: |-
+                                                  Match rule evaluated against the request value named by its key (the header,
+                                                  query parameter, session metadata key or context variable). For path parts
+                                                  the key is not used to select a specific part: the rule is tested against
+                                                  all parts.
                                                 properties:
                                                   match_rx:
+                                                    description: Regular expression
+                                                      tested against the value.
                                                     type: string
                                                   reverse:
+                                                    description: When true, inverts
+                                                      the match. Defaults to false.
                                                     type: boolean
                                                 required:
                                                 - match_rx
                                                 type: object
+                                              description: |-
+                                                Maps the name of a context variable, exposed elsewhere as
+                                                `$tyk_context.<name>`, such as `remote_addr` or `request_id`, to a match
+                                                rule tested against that variable's value. Only works with string
+                                                values. Requires `enable_context_vars` on the API.
                                               type: object
                                             session_meta_matches:
                                               additionalProperties:
+                                                description: |-
+                                                  Match rule evaluated against the request value named by its key (the header,
+                                                  query parameter, session metadata key or context variable). For path parts
+                                                  the key is not used to select a specific part: the rule is tested against
+                                                  all parts.
                                                 properties:
                                                   match_rx:
+                                                    description: Regular expression
+                                                      tested against the value.
                                                     type: string
                                                   reverse:
+                                                    description: When true, inverts
+                                                      the match. Defaults to false.
                                                     type: boolean
                                                 required:
                                                 - match_rx
                                                 type: object
+                                              description: |-
+                                                Maps a session metadata key, exposed elsewhere as `$tyk_meta.<name>`, to
+                                                a match rule tested against that metadata value. Only works with string
+                                                values.
                                               type: object
                                           type: object
                                         rewrite_to:
@@ -2840,17 +2907,18 @@ spec:
             properties:
               dataPlane:
                 description: |-
-                  DataPlane binds this context to a data plane group (environment).
-                  Gateway API mode only; read on Gateway-level contexts, ignored on
-                  class-level ones.
+                  DataPlane binds this context to a data plane group (environment): one
+                  or more Gateways that share the same data plane Service and tags. Only
+                  takes effect on an OperatorContext referenced from a Gateway's
+                  `infrastructure.parametersRef`; set on the GatewayClass's
+                  `parametersRef` instead, it has no effect.
                 properties:
                   serviceRef:
                     description: |-
-                      ServiceRef is the k8s Service fronting this environment's data
-                      plane gateways, in this object's own namespace (the type carries
-                      no namespace, so cross-namespace is impossible). Gateway status
-                      addresses and listener port validation derive from it, so a data
-                      plane without its Service is not functional.
+                      ServiceRef is the Kubernetes Service fronting this environment's data
+                      plane gateways. It must be in the same namespace as this resource.
+                      Gateway status addresses and listener port validation are derived
+                      from it.
                     properties:
                       name:
                         default: ""
@@ -2865,8 +2933,10 @@ spec:
                     x-kubernetes-map-type: atomic
                   tags:
                     description: |-
-                      Tags are the segment tags of this environment, stamped into
-                      server.gatewayTags of every synthesized API.
+                      Tags are the segment tags of this environment, set as
+                      `server.gatewayTags` on every synthesized API. Optional, but must
+                      contain at least one tag if set. Omitting it leaves `gatewayTags` unset
+                      on synthesized APIs.
                     items:
                       type: string
                     minItems: 1
@@ -2899,6 +2969,28 @@ spec:
                     - pro
                     type: string
                   org:
+                    type: string
+                  portal_auth:
+                    description: |-
+                      PortalAuth is the token the operator uses to sign in to the Developer Portal. The Dashboard token will not work here.
+
+                      The token belongs to one Portal admin account, and the operator is allowed to do whatever that account is allowed to do, so choose the account with that in mind. There are three ways to get the token for it, and they all give you the same value.
+
+                      1. From the Portal's admin UI. Sign in as that account, open your profile page, and copy the token shown under "Personal credentials to access portal APIs".
+
+                      2. From bootstrapping. When a Portal is first set up with an admin user, the token is written to the Portal's own log, and the bootstrap endpoint returns it in its reply.
+
+                      3. By building it yourself. The token is the account's api_token from the Portal's database, signed with the Portal's JWT signing key. This needs the signing key, which unlocks every account rather than just this one, so prefer either of the ways above.
+
+                      The token does not expire. It stops working if someone presses "Reset Credential" on that account's profile page, or if the Portal's signing key is changed. In both cases fetch the new token and update it here.
+
+                      Keep it in the Secret named by secretRef rather than writing it here. The operator never reports it in status and never writes it to its logs.
+                    type: string
+                  portal_url:
+                    description: |-
+                      PortalURL is the address of your Tyk Developer Portal, including the /portal-api path it serves its admin api on. For example: "http://portal.example.com:3001/portal-api".
+
+                      The Developer Portal is a separate product from the Dashboard and runs at its own address, so this is never the same value as url. Leave it empty if you do not use the Developer Portal.
                     type: string
                   url:
                     type: string
@@ -3050,6 +3142,111 @@ spec:
                   - name
                   type: object
                 type: array
+              linked_tyk_portal_catalogues:
+                items:
+                  properties:
+                    name:
+                      description: k8s resource name
+                      type: string
+                    namespace:
+                      description: |-
+                        The k8s namespace of the resource being targeted. When omitted this will be
+                        set to the namespace of the object that is being reconciled.
+                      type: string
+                  required:
+                  - name
+                  type: object
+                type: array
+              linked_tyk_portal_oauth_providers:
+                items:
+                  properties:
+                    name:
+                      description: k8s resource name
+                      type: string
+                    namespace:
+                      description: |-
+                        The k8s namespace of the resource being targeted. When omitted this will be
+                        set to the namespace of the object that is being reconciled.
+                      type: string
+                  required:
+                  - name
+                  type: object
+                type: array
+              linked_tyk_portal_organisations:
+                items:
+                  properties:
+                    name:
+                      description: k8s resource name
+                      type: string
+                    namespace:
+                      description: |-
+                        The k8s namespace of the resource being targeted. When omitted this will be
+                        set to the namespace of the object that is being reconciled.
+                      type: string
+                  required:
+                  - name
+                  type: object
+                type: array
+              linked_tyk_portal_plans:
+                items:
+                  properties:
+                    name:
+                      description: k8s resource name
+                      type: string
+                    namespace:
+                      description: |-
+                        The k8s namespace of the resource being targeted. When omitted this will be
+                        set to the namespace of the object that is being reconciled.
+                      type: string
+                  required:
+                  - name
+                  type: object
+                type: array
+              linked_tyk_portal_products:
+                items:
+                  properties:
+                    name:
+                      description: k8s resource name
+                      type: string
+                    namespace:
+                      description: |-
+                        The k8s namespace of the resource being targeted. When omitted this will be
+                        set to the namespace of the object that is being reconciled.
+                      type: string
+                  required:
+                  - name
+                  type: object
+                type: array
+              linked_tyk_portal_providers:
+                items:
+                  properties:
+                    name:
+                      description: k8s resource name
+                      type: string
+                    namespace:
+                      description: |-
+                        The k8s namespace of the resource being targeted. When omitted this will be
+                        set to the namespace of the object that is being reconciled.
+                      type: string
+                  required:
+                  - name
+                  type: object
+                type: array
+              linked_tyk_portal_teams:
+                items:
+                  properties:
+                    name:
+                      description: k8s resource name
+                      type: string
+                    namespace:
+                      description: |-
+                        The k8s namespace of the resource being targeted. When omitted this will be
+                        set to the namespace of the object that is being reconciled.
+                      type: string
+                  required:
+                  - name
+                  type: object
+                type: array
               linked_tyk_rulesets:
                 items:
                   properties:
@@ -3080,6 +3277,33 @@ spec:
                   - name
                   type: object
                 type: array
+              tyk_portal:
+                description: |-
+                  TykPortal reports what the operator last saw when it tried to reach the Developer
+                  Portal named by this context. It is absent when no Portal is configured, which is
+                  the usual case.
+                properties:
+                  reason:
+                    description: |-
+                      Reason explains a state other than Connected, in terms a person can act on. It
+                      repeats what the Portal or the network reported, so read it as text from outside
+                      the cluster.
+
+                      The token is sent as a request header rather than as part of an address, so it is
+                      not something that ends up here. Nothing removes it, though, so that holds because
+                      of how the requests are made rather than because this field is filtered.
+                    type: string
+                  state:
+                    description: State is the last observed state.
+                    enum:
+                    - Connected
+                    - Refused
+                    - Unavailable
+                    - Misconfigured
+                    type: string
+                required:
+                - state
+                type: object
             type: object
         type: object
     served: true
@@ -3893,76 +4117,154 @@ spec:
                                 condition wire format.
                               properties:
                                 "on":
-                                  description: On controls whether all or any configured
-                                    options must match.
+                                  description: |-
+                                    On controls how the configured match options combine. `all` requires
+                                    every option to match; `any` requires only one. An empty value behaves
+                                    as `all`.
                                   type: string
                                 options:
-                                  description: Options matches request attributes
-                                    using regular expressions.
+                                  description: |-
+                                    Options holds the match rules evaluated against the request. At least
+                                    one match type must be configured, or the condition fails validation.
+                                    For access conditions, a repeated header or query parameter matches
+                                    only if every value matches `match_rx`. With `reverse` set, a rule is
+                                    satisfied when the header, parameter, metadata key or context variable
+                                    is absent, or when no value matches; for path parts, when no part
+                                    matches; for the payload, when the body does not match.
                                   properties:
                                     header_matches:
                                       additionalProperties:
+                                        description: |-
+                                          Match rule evaluated against the request value named by its key (the header,
+                                          query parameter, session metadata key or context variable). For path parts
+                                          the key is not used to select a specific part: the rule is tested against
+                                          all parts.
                                         properties:
                                           match_rx:
+                                            description: Regular expression tested
+                                              against the value.
                                             type: string
                                           reverse:
+                                            description: When true, inverts the match.
+                                              Defaults to false.
                                             type: boolean
                                         required:
                                         - match_rx
                                         type: object
+                                      description: |-
+                                        Maps an HTTP header name to a match rule tested against that header's
+                                        value. Header names are matched case insensitively.
                                       type: object
                                     path_part_matches:
                                       additionalProperties:
+                                        description: |-
+                                          Match rule evaluated against the request value named by its key (the header,
+                                          query parameter, session metadata key or context variable). For path parts
+                                          the key is not used to select a specific part: the rule is tested against
+                                          all parts.
                                         properties:
                                           match_rx:
+                                            description: Regular expression tested
+                                              against the value.
                                             type: string
                                           reverse:
+                                            description: When true, inverts the match.
+                                              Defaults to false.
                                             type: boolean
                                         required:
                                         - match_rx
                                         type: object
+                                      description: |-
+                                        A set of match rules tested against every "/"-separated part of the
+                                        request path. The map key is not used to select which part is checked;
+                                        each rule is tested against all parts.
                                       type: object
                                     payload_matches:
+                                      description: A single match rule tested against
+                                        the entire raw request body.
                                       properties:
                                         match_rx:
+                                          description: Regular expression tested against
+                                            the value.
                                           type: string
                                         reverse:
+                                          description: When true, inverts the match.
+                                            Defaults to false.
                                           type: boolean
                                       required:
                                       - match_rx
                                       type: object
                                     query_val_matches:
                                       additionalProperties:
+                                        description: |-
+                                          Match rule evaluated against the request value named by its key (the header,
+                                          query parameter, session metadata key or context variable). For path parts
+                                          the key is not used to select a specific part: the rule is tested against
+                                          all parts.
                                         properties:
                                           match_rx:
+                                            description: Regular expression tested
+                                              against the value.
                                             type: string
                                           reverse:
+                                            description: When true, inverts the match.
+                                              Defaults to false.
                                             type: boolean
                                         required:
                                         - match_rx
                                         type: object
+                                      description: |-
+                                        Maps a query parameter name to a match rule tested against that
+                                        parameter's value. Parameter names are case sensitive.
                                       type: object
                                     request_context_matches:
                                       additionalProperties:
+                                        description: |-
+                                          Match rule evaluated against the request value named by its key (the header,
+                                          query parameter, session metadata key or context variable). For path parts
+                                          the key is not used to select a specific part: the rule is tested against
+                                          all parts.
                                         properties:
                                           match_rx:
+                                            description: Regular expression tested
+                                              against the value.
                                             type: string
                                           reverse:
+                                            description: When true, inverts the match.
+                                              Defaults to false.
                                             type: boolean
                                         required:
                                         - match_rx
                                         type: object
+                                      description: |-
+                                        Maps the name of a context variable, exposed elsewhere as
+                                        `$tyk_context.<name>`, such as `remote_addr` or `request_id`, to a match
+                                        rule tested against that variable's value. Only works with string
+                                        values. Requires `enable_context_vars` on the API.
                                       type: object
                                     session_meta_matches:
                                       additionalProperties:
+                                        description: |-
+                                          Match rule evaluated against the request value named by its key (the header,
+                                          query parameter, session metadata key or context variable). For path parts
+                                          the key is not used to select a specific part: the rule is tested against
+                                          all parts.
                                         properties:
                                           match_rx:
+                                            description: Regular expression tested
+                                              against the value.
                                             type: string
                                           reverse:
+                                            description: When true, inverts the match.
+                                              Defaults to false.
                                             type: boolean
                                         required:
                                         - match_rx
                                         type: object
+                                      description: |-
+                                        Maps a session metadata key, exposed elsewhere as `$tyk_meta.<name>`, to
+                                        a match rule tested against that metadata value. Only works with string
+                                        values.
                                       type: object
                                   type: object
                               required:
@@ -4172,10 +4474,15 @@ spec:
                     kind:
                       default: ApiDefinition
                       description: |-
-                        Kind represents the kind of the linked API Definition resource.
-                        It can be "ApiDefinition", "TykOasApiDefinition", "TykStreamsApiDefinition",
-                        "TykMcpProxyDefinition" or "HTTPRoute" (case sensitive way).
-                        By default, Kind is set to "ApiDefinition".
+                        Kind of the linked API Definition resource, case sensitive. Defaults to
+                        `ApiDefinition`. Use `TykOasApiDefinition` for a Tyk OAS API Definition,
+                        `TykStreamsApiDefinition` for a Tyk Streams API Definition,
+                        `TykMcpProxyDefinition` for a Tyk MCP Proxy Definition, `ApiDefinition`
+                        for a Tyk Classic API Definition, or `HTTPRoute` for every API
+                        definition synthesized from a Gateway API HTTPRoute. One `HTTPRoute`
+                        entry expands to one access right per synthesized API definition (one
+                        per path group, effective domain, and accepted parentRef), not one per
+                        route.
                       enum:
                       - ApiDefinition
                       - TykOasApiDefinition
@@ -4430,76 +4737,154 @@ spec:
                                 condition wire format.
                               properties:
                                 "on":
-                                  description: On controls whether all or any configured
-                                    options must match.
+                                  description: |-
+                                    On controls how the configured match options combine. `all` requires
+                                    every option to match; `any` requires only one. An empty value behaves
+                                    as `all`.
                                   type: string
                                 options:
-                                  description: Options matches request attributes
-                                    using regular expressions.
+                                  description: |-
+                                    Options holds the match rules evaluated against the request. At least
+                                    one match type must be configured, or the condition fails validation.
+                                    For access conditions, a repeated header or query parameter matches
+                                    only if every value matches `match_rx`. With `reverse` set, a rule is
+                                    satisfied when the header, parameter, metadata key or context variable
+                                    is absent, or when no value matches; for path parts, when no part
+                                    matches; for the payload, when the body does not match.
                                   properties:
                                     header_matches:
                                       additionalProperties:
+                                        description: |-
+                                          Match rule evaluated against the request value named by its key (the header,
+                                          query parameter, session metadata key or context variable). For path parts
+                                          the key is not used to select a specific part: the rule is tested against
+                                          all parts.
                                         properties:
                                           match_rx:
+                                            description: Regular expression tested
+                                              against the value.
                                             type: string
                                           reverse:
+                                            description: When true, inverts the match.
+                                              Defaults to false.
                                             type: boolean
                                         required:
                                         - match_rx
                                         type: object
+                                      description: |-
+                                        Maps an HTTP header name to a match rule tested against that header's
+                                        value. Header names are matched case insensitively.
                                       type: object
                                     path_part_matches:
                                       additionalProperties:
+                                        description: |-
+                                          Match rule evaluated against the request value named by its key (the header,
+                                          query parameter, session metadata key or context variable). For path parts
+                                          the key is not used to select a specific part: the rule is tested against
+                                          all parts.
                                         properties:
                                           match_rx:
+                                            description: Regular expression tested
+                                              against the value.
                                             type: string
                                           reverse:
+                                            description: When true, inverts the match.
+                                              Defaults to false.
                                             type: boolean
                                         required:
                                         - match_rx
                                         type: object
+                                      description: |-
+                                        A set of match rules tested against every "/"-separated part of the
+                                        request path. The map key is not used to select which part is checked;
+                                        each rule is tested against all parts.
                                       type: object
                                     payload_matches:
+                                      description: A single match rule tested against
+                                        the entire raw request body.
                                       properties:
                                         match_rx:
+                                          description: Regular expression tested against
+                                            the value.
                                           type: string
                                         reverse:
+                                          description: When true, inverts the match.
+                                            Defaults to false.
                                           type: boolean
                                       required:
                                       - match_rx
                                       type: object
                                     query_val_matches:
                                       additionalProperties:
+                                        description: |-
+                                          Match rule evaluated against the request value named by its key (the header,
+                                          query parameter, session metadata key or context variable). For path parts
+                                          the key is not used to select a specific part: the rule is tested against
+                                          all parts.
                                         properties:
                                           match_rx:
+                                            description: Regular expression tested
+                                              against the value.
                                             type: string
                                           reverse:
+                                            description: When true, inverts the match.
+                                              Defaults to false.
                                             type: boolean
                                         required:
                                         - match_rx
                                         type: object
+                                      description: |-
+                                        Maps a query parameter name to a match rule tested against that
+                                        parameter's value. Parameter names are case sensitive.
                                       type: object
                                     request_context_matches:
                                       additionalProperties:
+                                        description: |-
+                                          Match rule evaluated against the request value named by its key (the header,
+                                          query parameter, session metadata key or context variable). For path parts
+                                          the key is not used to select a specific part: the rule is tested against
+                                          all parts.
                                         properties:
                                           match_rx:
+                                            description: Regular expression tested
+                                              against the value.
                                             type: string
                                           reverse:
+                                            description: When true, inverts the match.
+                                              Defaults to false.
                                             type: boolean
                                         required:
                                         - match_rx
                                         type: object
+                                      description: |-
+                                        Maps the name of a context variable, exposed elsewhere as
+                                        `$tyk_context.<name>`, such as `remote_addr` or `request_id`, to a match
+                                        rule tested against that variable's value. Only works with string
+                                        values. Requires `enable_context_vars` on the API.
                                       type: object
                                     session_meta_matches:
                                       additionalProperties:
+                                        description: |-
+                                          Match rule evaluated against the request value named by its key (the header,
+                                          query parameter, session metadata key or context variable). For path parts
+                                          the key is not used to select a specific part: the rule is tested against
+                                          all parts.
                                         properties:
                                           match_rx:
+                                            description: Regular expression tested
+                                              against the value.
                                             type: string
                                           reverse:
+                                            description: When true, inverts the match.
+                                              Defaults to false.
                                             type: boolean
                                         required:
                                         - match_rx
                                         type: object
+                                      description: |-
+                                        Maps a session metadata key, exposed elsewhere as `$tyk_meta.<name>`, to
+                                        a match rule tested against that metadata value. Only works with string
+                                        values.
                                       type: object
                                   type: object
                               required:
@@ -4709,10 +5094,15 @@ spec:
                     kind:
                       default: ApiDefinition
                       description: |-
-                        Kind represents the kind of the linked API Definition resource.
-                        It can be "ApiDefinition", "TykOasApiDefinition", "TykStreamsApiDefinition",
-                        "TykMcpProxyDefinition" or "HTTPRoute" (case sensitive way).
-                        By default, Kind is set to "ApiDefinition".
+                        Kind of the linked API Definition resource, case sensitive. Defaults to
+                        `ApiDefinition`. Use `TykOasApiDefinition` for a Tyk OAS API Definition,
+                        `TykStreamsApiDefinition` for a Tyk Streams API Definition,
+                        `TykMcpProxyDefinition` for a Tyk MCP Proxy Definition, `ApiDefinition`
+                        for a Tyk Classic API Definition, or `HTTPRoute` for every API
+                        definition synthesized from a Gateway API HTTPRoute. One `HTTPRoute`
+                        entry expands to one access right per synthesized API definition (one
+                        per path group, effective domain, and accepted parentRef), not one per
+                        route.
                       enum:
                       - ApiDefinition
                       - TykOasApiDefinition
@@ -5951,15 +6341,11 @@ spec:
             type: object
           spec:
             description: |-
-              TykOasApiDefinitionSpec defines the desired state of TykOasApiDefinition
+              TykOasApiDefinitionSpec defines the desired state of TykOasApiDefinition.
 
-              The transition rule below fixes the mode at creation. Adding targetRefs
-              to a CR that already owns a Dashboard API would have to delete that API
-              and drop its finalizer mid-reconcile, on an object whose spec no longer
-              describes what it owns. Delete-and-recreate routes the same outcome
-              through reconcileDelete, which is already written and already tested.
-              Changing the CONTENTS of targetRefs stays legal, so retargeting one
-              route to another is an ordinary edit.
+              You can change the target, but you can't add or remove `targetRefs` after
+              you create the resource. To change between an attached definition and a
+              standalone API, delete the resource and create it again.
             properties:
               categories:
                 description: |-
@@ -6180,10 +6566,13 @@ spec:
                 type: object
               targetRefs:
                 description: |-
-                  TargetRefs attaches this CR to a Kubernetes Gateway API object
-                  (HTTPRoute or Gateway) as a GEP-713 policy. When set, the CR runs
-                  in attachment mode and the routing fields of the attached OAS
-                  document are ignored.
+                  TargetRefs attaches this resource to an HTTPRoute or a Gateway. When
+                  set, this resource runs in attachment mode: the route or Gateway sets
+                  the routing configuration (listen path, custom domain, upstream
+                  services and Gateway tags), and this definition sets everything else,
+                  such as authentication, rate limits and middleware. Each target must
+                  have group `gateway.networking.k8s.io`, kind `HTTPRoute` or `Gateway`,
+                  and be in the same namespace as this resource.
                 items:
                   description: |-
                     LocalPolicyTargetReference identifies an API object to apply a direct or
@@ -6225,10 +6614,11 @@ spec:
                 properties:
                   configmapRef:
                     description: |-
-                      ConfigmapRef points at the ConfigMap storing the Tyk OAS document.
-                      Required in standalone mode. Nil in Gateway API attachment mode
-                      (targetRefs set): the document is rendered from the attached
-                      object instead.
+                      ConfigmapRef points at the ConfigMap storing the Tyk OAS API
+                      definition. Required when this resource runs in standalone mode.
+                      Leave unset when using Gateway API attachment mode (`targetRefs`
+                      set). In that mode the API definition is derived from the attached
+                      route instead.
                     properties:
                       keyName:
                         description: KeyName is the key of configmap in which Tyk
@@ -6931,6 +7321,2470 @@ kind: CustomResourceDefinition
 metadata:
   annotations:
     controller-gen.kubebuilder.io/version: v0.22.0
+  name: tykportalcatalogues.tyk.tyk.io
+spec:
+  group: tyk.tyk.io
+  names:
+    categories:
+    - tyk
+    kind: TykPortalCatalogue
+    listKind: TykPortalCatalogueList
+    plural: tykportalcatalogues
+    singular: tykportalcatalogue
+  scope: Namespaced
+  versions:
+  - additionalPrinterColumns:
+    - jsonPath: .spec.visibility
+      name: Visibility
+      type: string
+    - jsonPath: .status.publishedProducts
+      name: Products
+      type: integer
+    - jsonPath: .status.conditions[?(@.type=="Ready")].status
+      name: Ready
+      type: string
+    - jsonPath: .status.conditions[?(@.type=="Ready")].reason
+      name: Reason
+      type: string
+    - jsonPath: .status.latestTransaction.status
+      name: SyncStatus
+      type: string
+    name: v1alpha1
+    schema:
+      openAPIV3Schema:
+        description: |-
+          TykPortalCatalogue is a catalogue in the Tyk Developer Portal: the products and plans
+          it publishes to developers.
+        properties:
+          apiVersion:
+            description: |-
+              APIVersion defines the versioned schema of this representation of an object.
+              Servers should convert recognized schemas to the latest internal value, and
+              may reject unrecognized values.
+              More info: https://git.k8s.io/community/contributors/devel/sig-architecture/api-conventions.md#resources
+            type: string
+          kind:
+            description: |-
+              Kind is a string value representing the REST resource this object represents.
+              Servers may infer this from the endpoint the client submits requests to.
+              Cannot be updated.
+              In CamelCase.
+              More info: https://git.k8s.io/community/contributors/devel/sig-architecture/api-conventions.md#types-kinds
+            type: string
+          metadata:
+            type: object
+          spec:
+            description: TykPortalCatalogueSpec defines the desired state of TykPortalCatalogue.
+            properties:
+              audience:
+                description: |-
+                  Audience names who can see a Private catalogue. The audience is the complete list:
+                  without it, a Private catalogue is seen by every logged-in developer.
+                properties:
+                  organisationRefs:
+                    description: OrganisationRefs names TykPortalOrganisations in
+                      the same namespace.
+                    items:
+                      description: PortalLocalObjectReference names an object in the
+                        same namespace.
+                      properties:
+                        name:
+                          description: Name of the referenced object.
+                          maxLength: 253
+                          minLength: 1
+                          type: string
+                      required:
+                      - name
+                      type: object
+                    maxItems: 100
+                    type: array
+                    x-kubernetes-list-map-keys:
+                    - name
+                    x-kubernetes-list-type: map
+                  teamRefs:
+                    description: TeamRefs names TykPortalTeams in the same namespace.
+                    items:
+                      description: PortalLocalObjectReference names an object in the
+                        same namespace.
+                      properties:
+                        name:
+                          description: Name of the referenced object.
+                          maxLength: 253
+                          minLength: 1
+                          type: string
+                      required:
+                      - name
+                      type: object
+                    maxItems: 100
+                    type: array
+                    x-kubernetes-list-map-keys:
+                    - name
+                    x-kubernetes-list-type: map
+                type: object
+              contextRef:
+                description: |-
+                  Context names the OperatorContext that holds the Developer Portal address and
+                  token (portal_url and portal_auth). It defaults to the resource's own namespace; an
+                  OperatorContext in another namespace may be used only when it carries the label
+                  tyk.tyk.io/allow-cross-namespace: "true". Immutable.
+                properties:
+                  name:
+                    description: k8s resource name
+                    type: string
+                  namespace:
+                    description: |-
+                      The k8s namespace of the resource being targeted. When omitted this will be
+                      set to the namespace of the object that is being reconciled.
+                    type: string
+                required:
+                - name
+                type: object
+                x-kubernetes-validations:
+                - message: 'contextRef is immutable and compared as written: adding
+                    or removing its namespace is a change even when it names the same
+                    OperatorContext. Write it as it was created, or create a new TykPortalCatalogue
+                    to target a different Portal'
+                  rule: self == oldSelf
+              displayName:
+                description: DisplayName is the name developers see.
+                maxLength: 255
+                pattern: \S
+                type: string
+              planRefs:
+                description: PlanRefs names the TykPortalPlans in the same namespace
+                  the catalogue publishes.
+                items:
+                  description: PortalLocalObjectReference names an object in the same
+                    namespace.
+                  properties:
+                    name:
+                      description: Name of the referenced object.
+                      maxLength: 253
+                      minLength: 1
+                      type: string
+                  required:
+                  - name
+                  type: object
+                maxItems: 100
+                type: array
+                x-kubernetes-list-map-keys:
+                - name
+                x-kubernetes-list-type: map
+              productRefs:
+                description: |-
+                  ProductRefs names the TykPortalProducts in the same namespace the catalogue
+                  publishes. The catalogue is written to the Portal only once every reference is on
+                  the Portal.
+                items:
+                  description: PortalLocalObjectReference names an object in the same
+                    namespace.
+                  properties:
+                    name:
+                      description: Name of the referenced object.
+                      maxLength: 253
+                      minLength: 1
+                      type: string
+                  required:
+                  - name
+                  type: object
+                maxItems: 100
+                type: array
+                x-kubernetes-list-map-keys:
+                - name
+                x-kubernetes-list-type: map
+              slug:
+                description: |-
+                  Slug is the catalogue's part of the public URL. Changing it changes that URL, and
+                  links to the old one stop working.
+                maxLength: 255
+                pattern: ^[a-z0-9]([a-z0-9-]*[a-z0-9])?$
+                type: string
+              visibility:
+                description: |-
+                  Visibility is Public, seen by everyone, or Private, seen only by logged-in
+                  developers in its audience. A Private catalogue with no audience is seen by every
+                  logged-in developer.
+                enum:
+                - Public
+                - Private
+                type: string
+            required:
+            - displayName
+            - slug
+            - visibility
+            type: object
+            x-kubernetes-validations:
+            - message: contextRef is immutable; create a new TykPortalCatalogue to
+                target a different Portal
+              rule: has(self.contextRef) == has(oldSelf.contextRef)
+            - message: audience is only for a Private catalogue; a Public catalogue
+                is seen by everyone
+              rule: '!has(self.audience) || self.visibility == ''Private'''
+          status:
+            description: TykPortalCatalogueStatus defines the observed state of TykPortalCatalogue.
+            properties:
+              acceptedPortalAddressRequest:
+                description: |-
+                  AcceptedPortalAddressRequest is the last value of the
+                  tyk.tyk.io/accept-portal-address annotation the operator acted on.
+                type: string
+              cid:
+                description: 'CID is the Portal custom id of the catalogue: namespace/name,
+                  base64url encoded.'
+                type: string
+              conditions:
+                description: Conditions are Ready, ResolvedRefs and Synced.
+                items:
+                  description: Condition contains details for one aspect of the current
+                    state of this API Resource.
+                  properties:
+                    lastTransitionTime:
+                      description: |-
+                        lastTransitionTime is the last time the condition transitioned from one status to another.
+                        This should be when the underlying condition changed.  If that is not known, then using the time when the API field changed is acceptable.
+                      format: date-time
+                      type: string
+                    message:
+                      description: |-
+                        message is a human readable message indicating details about the transition.
+                        This may be an empty string.
+                      maxLength: 32768
+                      type: string
+                    observedGeneration:
+                      description: |-
+                        observedGeneration represents the .metadata.generation that the condition was set based upon.
+                        For instance, if .metadata.generation is currently 12, but the .status.conditions[x].observedGeneration is 9, the condition is out of date
+                        with respect to the current state of the instance.
+                      format: int64
+                      minimum: 0
+                      type: integer
+                    reason:
+                      description: |-
+                        reason contains a programmatic identifier indicating the reason for the condition's last transition.
+                        Producers of specific condition types may define expected values and meanings for this field,
+                        and whether the values are considered a guaranteed API.
+                        The value should be a CamelCase string.
+                        This field may not be empty.
+                      maxLength: 1024
+                      minLength: 1
+                      pattern: ^[A-Za-z]([A-Za-z0-9_,:]*[A-Za-z0-9_])?$
+                      type: string
+                    status:
+                      description: status of the condition, one of True, False, Unknown.
+                      enum:
+                      - "True"
+                      - "False"
+                      - Unknown
+                      type: string
+                    type:
+                      description: type of condition in CamelCase or in foo.example.com/CamelCase.
+                      maxLength: 316
+                      pattern: ^([a-z0-9]([-a-z0-9]*[a-z0-9])?(\.[a-z0-9]([-a-z0-9]*[a-z0-9])?)*/)?(([A-Za-z0-9][-A-Za-z0-9_.]*)?[A-Za-z0-9])$
+                      type: string
+                  required:
+                  - lastTransitionTime
+                  - message
+                  - reason
+                  - status
+                  - type
+                  type: object
+                type: array
+                x-kubernetes-list-map-keys:
+                - type
+                x-kubernetes-list-type: map
+              latestTransaction:
+                description: LatestTransaction provides status information about the
+                  last reconciliation.
+                properties:
+                  error:
+                    description: Error corresponds to the error happened on Tyk API
+                      level, if any.
+                    type: string
+                  status:
+                    description: Status corresponds to the status of the last transaction.
+                    type: string
+                  time:
+                    description: Time corresponds to the time of last transaction.
+                    format: date-time
+                    type: string
+                type: object
+              portalHash:
+                description: |-
+                  PortalHash identifies the Portal address the catalogue was created on: a SHA-256 of the
+                  address without any user and password. The catalogue is not written to or deleted from
+                  another address. Set the tyk.tyk.io/accept-portal-address annotation to accept a new address of
+                  the same Portal.
+                type: string
+              publishedProducts:
+                description: |-
+                  PublishedProducts is how many products the catalogue holds on the Portal. It is
+                  always written, so kubectl get shows 0 rather than a blank column.
+                type: integer
+              specHash:
+                description: |-
+                  SpecHash is the hash of the catalogue as last written to the Portal. A different
+                  hash means it must be written again.
+                type: string
+              writtenAudience:
+                description: |-
+                  WrittenAudience is the audience the Portal holds for this catalogue, as last
+                  written. Deleting a TykPortalOrganisation or TykPortalTeam named here waits, like
+                  one named in spec.audience, until a write drops it or the catalogue is deleted.
+                properties:
+                  organisationRefs:
+                    description: OrganisationRefs names TykPortalOrganisations in
+                      the same namespace.
+                    items:
+                      description: PortalLocalObjectReference names an object in the
+                        same namespace.
+                      properties:
+                        name:
+                          description: Name of the referenced object.
+                          maxLength: 253
+                          minLength: 1
+                          type: string
+                      required:
+                      - name
+                      type: object
+                    maxItems: 100
+                    type: array
+                    x-kubernetes-list-map-keys:
+                    - name
+                    x-kubernetes-list-type: map
+                  teamRefs:
+                    description: TeamRefs names TykPortalTeams in the same namespace.
+                    items:
+                      description: PortalLocalObjectReference names an object in the
+                        same namespace.
+                      properties:
+                        name:
+                          description: Name of the referenced object.
+                          maxLength: 253
+                          minLength: 1
+                          type: string
+                      required:
+                      - name
+                      type: object
+                    maxItems: 100
+                    type: array
+                    x-kubernetes-list-map-keys:
+                    - name
+                    x-kubernetes-list-type: map
+                type: object
+            type: object
+        required:
+        - spec
+        type: object
+    served: true
+    storage: true
+    subresources:
+      status: {}
+---
+apiVersion: apiextensions.k8s.io/v1
+kind: CustomResourceDefinition
+metadata:
+  annotations:
+    controller-gen.kubebuilder.io/version: v0.22.0
+  name: tykportaloauthproviders.tyk.tyk.io
+spec:
+  group: tyk.tyk.io
+  names:
+    categories:
+    - tyk
+    kind: TykPortalOAuthProvider
+    listKind: TykPortalOAuthProviderList
+    plural: tykportaloauthproviders
+    shortNames:
+    - tykoauthproviders
+    singular: tykportaloauthprovider
+  scope: Namespaced
+  versions:
+  - additionalPrinterColumns:
+    - jsonPath: .status.id
+      name: Portal ID
+      type: string
+    - jsonPath: .spec.type
+      name: Type
+      type: string
+    - jsonPath: .status.conditions[?(@.type=="Ready")].status
+      name: Ready
+      type: string
+    - jsonPath: .status.conditions[?(@.type=="Ready")].reason
+      name: Reason
+      type: string
+    - jsonPath: .status.latestTransaction.status
+      name: SyncStatus
+      type: string
+    - jsonPath: .metadata.creationTimestamp
+      name: Age
+      type: date
+    name: v1alpha1
+    schema:
+      openAPIV3Schema:
+        description: TykPortalOAuthProvider is the Schema for the tykportaloauthproviders
+          API
+        properties:
+          apiVersion:
+            description: |-
+              APIVersion defines the versioned schema of this representation of an object.
+              Servers should convert recognized schemas to the latest internal value, and
+              may reject unrecognized values.
+              More info: https://git.k8s.io/community/contributors/devel/sig-architecture/api-conventions.md#resources
+            type: string
+          kind:
+            description: |-
+              Kind is a string value representing the REST resource this object represents.
+              Servers may infer this from the endpoint the client submits requests to.
+              Cannot be updated.
+              In CamelCase.
+              More info: https://git.k8s.io/community/contributors/devel/sig-architecture/api-conventions.md#types-kinds
+            type: string
+          metadata:
+            type: object
+          spec:
+            description: |-
+              TykPortalOAuthProviderSpec defines the desired state of TykPortalOAuthProvider.
+
+              An OAuth Provider is the Developer Portal's record of an external identity provider,
+              such as Keycloak or Okta, that developers register with to get credentials. Its client
+              types are listed here because the Portal does not let them exist on their own.
+
+              There is no field for the Portal's id. The operator derives it from the namespace and
+              name and uses it to find its own record; see decision 0016.
+            properties:
+              clientTypes:
+                description: |-
+                  ClientTypes are the registration profiles developers choose from. The operator
+                  makes the Portal match this list: it adds what is missing, updates what differs and
+                  removes what is no longer here.
+
+                  A provider with no client types is allowed. Developers cannot register against it
+                  until one is added.
+                items:
+                  description: |-
+                    PortalOAuthClientType is one registration profile a developer can choose from, for
+                    example "Web App" or "Native App".
+
+                    Client types belong to their provider: the Portal deletes them with it, so they have no
+                    resource of their own.
+                  properties:
+                    description:
+                      description: |-
+                        Description is shown to developers next to the name. The Portal stores it in a
+                        255-character column, so a longer one is refused here rather than being truncated
+                        there: a truncated value reads back shorter than it was sent, and the operator would
+                        then rewrite it on every pass while reporting the resource healthy.
+                      maxLength: 255
+                      type: string
+                    grantTypes:
+                      description: |-
+                        GrantTypes are the grant types a client registered with this profile can use. The
+                        Portal requires at least one and stores them in one comma-separated column, which
+                        is why its API calls the field GrantType. The order does not matter.
+                      items:
+                        description: OAuthGrantType is an OAuth 2.0 grant type a registered
+                          client can use.
+                        enum:
+                        - authorization_code
+                        - pkce
+                        - client_credentials
+                        - device_code
+                        - refresh_token
+                        - password
+                        - implicit
+                        type: string
+                      minItems: 1
+                      type: array
+                      x-kubernetes-list-type: set
+                    key:
+                      description: |-
+                        Key identifies this client type. It is what the operator matches the Portal record
+                        by, through the custom id derived from it, and what this list is keyed by. It is
+                        never shown to a developer, so it is free to stay the same while the name changes.
+
+                        Changing a key is a different client type, not a rename: the old one is removed and
+                        a new one created, which is what a changed identity has to mean. Rename through the
+                        name field instead, which costs nothing and keeps the Portal record.
+                      maxLength: 63
+                      minLength: 1
+                      pattern: ^[a-z0-9]([-a-z0-9]*[a-z0-9])?$
+                      type: string
+                    name:
+                      description: |-
+                        Name is shown to developers. The Portal puts no restriction on it, so "Web App 2.0"
+                        is fine. Leave it out to use the key, which suits a key that already reads well.
+
+                        Changing it is an ordinary update: the record is addressed by its custom id, so the
+                        Portal keeps it and every product holding it keeps working. Space inside the name is
+                        allowed; space around it is refused, because the Portal stores it verbatim and a name
+                        that differs only by invisible characters reads as unchanged while the operator keeps
+                        rewriting it.
+                      maxLength: 255
+                      type: string
+                      x-kubernetes-validations:
+                      - message: name must not begin or end with whitespace
+                        rule: self == self.trim()
+                    oktaAppType:
+                      description: |-
+                        OktaAppType is read only when type is Okta, and giving it on any other provider is
+                        refused: the Portal would store a value it then ignores, which reads as configured
+                        when it is not. Omit it rather than setting the empty string.
+                      enum:
+                      - web
+                      - native
+                      - browser
+                      - service
+                      type: string
+                    responseTypes:
+                      description: |-
+                        ResponseTypes are the response types a client registered with this profile can ask
+                        for. The Portal requires at least one. The order does not matter.
+                      items:
+                        description: OAuthResponseType is an OAuth 2.0 response type
+                          a registered client can ask for.
+                        enum:
+                        - code
+                        - token
+                        - id_token
+                        - none
+                        type: string
+                      minItems: 1
+                      type: array
+                      x-kubernetes-list-type: set
+                    tokenEndpointAuthMethod:
+                      description: |-
+                        TokenEndpointAuthMethod is how the registered client authenticates. Omit it to use
+                        the identity provider's own default; the empty string is not one of the values.
+                      enum:
+                      - client_secret_basic
+                      - client_secret_post
+                      - none
+                      type: string
+                  required:
+                  - grantTypes
+                  - key
+                  - responseTypes
+                  type: object
+                maxItems: 100
+                type: array
+                x-kubernetes-list-map-keys:
+                - key
+                x-kubernetes-list-type: map
+              contextRef:
+                description: |-
+                  Context is the namespace/name of the OperatorContext whose environment holds the
+                  Portal address and token. An OperatorContext in another namespace may only be used
+                  when it carries the label tyk.tyk.io/allow-cross-namespace: "true".
+                properties:
+                  name:
+                    description: k8s resource name
+                    type: string
+                  namespace:
+                    description: |-
+                      The k8s namespace of the resource being targeted. When omitted this will be
+                      set to the namespace of the object that is being reconciled.
+                    type: string
+                required:
+                - name
+                type: object
+                x-kubernetes-validations:
+                - message: contextRef is immutable; create a new TykPortalOAuthProvider
+                    to target a different Portal
+                  rule: self == oldSelf
+                - message: contextRef.name must not be empty
+                  rule: self.name.trim() != ''
+              insecureSkipVerify:
+                description: |-
+                  InsecureSkipVerify turns off TLS checks when the Portal calls the identity
+                  provider. Use it for a development provider with a self-signed certificate.
+                type: boolean
+              name:
+                description: |-
+                  Name is the provider name shown in the Portal. Defaults to "<namespace>-<name>".
+                  It can be changed later: the Portal allows two providers to share a name, and the
+                  operator does not use it to find its record.
+
+                  A rename never reaches the Dashboard's IdP registry. The Portal sends that record
+                  only when the provider is created, when its address changes or when its scope claim
+                  changes, so the Dashboard keeps the old name.
+                maxLength: 255
+                type: string
+                x-kubernetes-validations:
+                - message: name must not begin or end with whitespace
+                  rule: self == self.trim()
+              registrationTokenSecretRef:
+                description: |-
+                  RegistrationTokenSecretRef names the Secret holding the registration access token.
+                  The Portal presents this token to the identity provider when it registers a client
+                  for a developer.
+
+                  The token is only ever sent to the Portal. Rotating it in the Secret is noticed and
+                  sent without this resource changing and without restarting the operator.
+                properties:
+                  key:
+                    description: Key in the Secret's data. Defaults to "registrationAccessToken".
+                    maxLength: 253
+                    type: string
+                  name:
+                    description: Name of the Secret, which must be in this resource's
+                      own namespace.
+                    maxLength: 253
+                    minLength: 1
+                    type: string
+                required:
+                - name
+                type: object
+              scopeClaimName:
+                description: |-
+                  ScopeClaimName is the JWT claim the Gateway reads scopes from. Leave it empty
+                  unless your provider is unusual: the Gateway then uses "scope", which is what
+                  Keycloak sends, while Okta and Entra send "scp".
+
+                  This resource owns the value. The Portal re-asserts it on the Dashboard's IdP
+                  registry record whenever it sees a difference, so nothing else can hold it; a
+                  second writer would simply take turns with the Portal, with no error at any point.
+                  A wrong claim fails silently: the Gateway falls back to the standard name and a
+                  token without that claim skips scope-to-policy mapping altogether.
+                maxLength: 255
+                type: string
+                x-kubernetes-validations:
+                - message: scopeClaimName must not begin or end with whitespace
+                  rule: self == self.trim()
+              type:
+                description: Type is which identity provider product this is.
+                enum:
+                - Keycloak
+                - Gluu
+                - Okta
+                - Other
+                type: string
+              wellKnownURL:
+                description: |-
+                  WellKnownURL is the identity provider's OpenID Connect discovery address.
+
+                  The Portal fetches it to find the issuer and JWKS address, and those two identify
+                  the provider. Only one provider per identity is allowed, so two resources pointing
+                  at the same realm clash however they are named. The Portal fetches the address
+                  again whenever this value changes, so an identity provider that cannot be reached
+                  fails the save.
+                maxLength: 2048
+                minLength: 1
+                type: string
+                x-kubernetes-validations:
+                - message: wellKnownURL must be an http:// or https:// address with
+                    a host, and may not contain whitespace or user:password credentials
+                  rule: self.matches('^(?i:https?)://[^/@?#[:space:]]+([/?#][^[:space:]]*)?$')
+                - message: wellKnownURL must not begin or end with whitespace
+                  rule: self == self.trim()
+            required:
+            - registrationTokenSecretRef
+            - type
+            - wellKnownURL
+            type: object
+            x-kubernetes-validations:
+            - message: contextRef is immutable; create a new TykPortalOAuthProvider
+                to target a different Portal
+              rule: has(self.contextRef) == has(oldSelf.contextRef)
+            - message: oktaAppType is only meaningful when type is Okta
+              rule: self.type == 'Okta' || !has(self.clientTypes) || !self.clientTypes.exists(c,
+                has(c.oktaAppType) && size(c.oktaAppType) > 0)
+          status:
+            description: |-
+              TykPortalOAuthProviderStatus defines the observed state of TykPortalOAuthProvider. The
+              registration access token is never recorded here, and the read model it would come from
+              has no field to hold it.
+            properties:
+              cid:
+                description: |-
+                  CID is the Portal custom id of the provider: namespace/name, base64url encoded. It
+                  is recorded for a person reading the resource; the operator derives it again on
+                  every pass rather than reading it back from here.
+                type: string
+              conditions:
+                description: Conditions are Ready and Synced.
+                items:
+                  description: Condition contains details for one aspect of the current
+                    state of this API Resource.
+                  properties:
+                    lastTransitionTime:
+                      description: |-
+                        lastTransitionTime is the last time the condition transitioned from one status to another.
+                        This should be when the underlying condition changed.  If that is not known, then using the time when the API field changed is acceptable.
+                      format: date-time
+                      type: string
+                    message:
+                      description: |-
+                        message is a human readable message indicating details about the transition.
+                        This may be an empty string.
+                      maxLength: 32768
+                      type: string
+                    observedGeneration:
+                      description: |-
+                        observedGeneration represents the .metadata.generation that the condition was set based upon.
+                        For instance, if .metadata.generation is currently 12, but the .status.conditions[x].observedGeneration is 9, the condition is out of date
+                        with respect to the current state of the instance.
+                      format: int64
+                      minimum: 0
+                      type: integer
+                    reason:
+                      description: |-
+                        reason contains a programmatic identifier indicating the reason for the condition's last transition.
+                        Producers of specific condition types may define expected values and meanings for this field,
+                        and whether the values are considered a guaranteed API.
+                        The value should be a CamelCase string.
+                        This field may not be empty.
+                      maxLength: 1024
+                      minLength: 1
+                      pattern: ^[A-Za-z]([A-Za-z0-9_,:]*[A-Za-z0-9_])?$
+                      type: string
+                    status:
+                      description: status of the condition, one of True, False, Unknown.
+                      enum:
+                      - "True"
+                      - "False"
+                      - Unknown
+                      type: string
+                    type:
+                      description: type of condition in CamelCase or in foo.example.com/CamelCase.
+                      maxLength: 316
+                      pattern: ^([a-z0-9]([-a-z0-9]*[a-z0-9])?(\.[a-z0-9]([-a-z0-9]*[a-z0-9])?)*/)?(([A-Za-z0-9][-A-Za-z0-9_.]*)?[A-Za-z0-9])$
+                      type: string
+                  required:
+                  - lastTransitionTime
+                  - message
+                  - reason
+                  - status
+                  - type
+                  type: object
+                type: array
+                x-kubernetes-list-map-keys:
+                - type
+                x-kubernetes-list-type: map
+              id:
+                description: ID is the Portal's numeric id of the provider.
+                type: integer
+              latestTransaction:
+                description: LatestTransaction provides status information about the
+                  last reconciliation.
+                properties:
+                  error:
+                    description: Error corresponds to the error happened on Tyk API
+                      level, if any.
+                    type: string
+                  status:
+                    description: Status corresponds to the status of the last transaction.
+                    type: string
+                  time:
+                    description: Time corresponds to the time of last transaction.
+                    format: date-time
+                    type: string
+                type: object
+              specHash:
+                description: |-
+                  SpecHash is the hash of what was last written to the Portal. It covers the Secret's
+                  name, key and resourceVersion but never the token itself, so a rotated token is
+                  written again instead of being reported as nothing to do.
+                type: string
+            type: object
+        required:
+        - spec
+        type: object
+    served: true
+    storage: true
+    subresources:
+      status: {}
+---
+apiVersion: apiextensions.k8s.io/v1
+kind: CustomResourceDefinition
+metadata:
+  annotations:
+    controller-gen.kubebuilder.io/version: v0.22.0
+  name: tykportalorganisations.tyk.tyk.io
+spec:
+  group: tyk.tyk.io
+  names:
+    categories:
+    - tyk
+    kind: TykPortalOrganisation
+    listKind: TykPortalOrganisationList
+    plural: tykportalorganisations
+    shortNames:
+    - tykorgs
+    singular: tykportalorganisation
+  scope: Namespaced
+  versions:
+  - additionalPrinterColumns:
+    - jsonPath: .spec.displayName
+      name: Display Name
+      type: string
+    - jsonPath: .status.id
+      name: Portal ID
+      priority: 1
+      type: integer
+    - jsonPath: .status.conditions[?(@.type=="Ready")].status
+      name: Ready
+      type: string
+    - jsonPath: .status.conditions[?(@.type=="Ready")].reason
+      name: Reason
+      type: string
+    - jsonPath: .status.latestTransaction.status
+      name: SyncStatus
+      type: string
+    name: v1alpha1
+    schema:
+      openAPIV3Schema:
+        description: |-
+          TykPortalOrganisation is an organisation in the Tyk Developer Portal: the group a
+          company's developers and teams belong to.
+        properties:
+          apiVersion:
+            description: |-
+              APIVersion defines the versioned schema of this representation of an object.
+              Servers should convert recognized schemas to the latest internal value, and
+              may reject unrecognized values.
+              More info: https://git.k8s.io/community/contributors/devel/sig-architecture/api-conventions.md#resources
+            type: string
+          kind:
+            description: |-
+              Kind is a string value representing the REST resource this object represents.
+              Servers may infer this from the endpoint the client submits requests to.
+              Cannot be updated.
+              In CamelCase.
+              More info: https://git.k8s.io/community/contributors/devel/sig-architecture/api-conventions.md#types-kinds
+            type: string
+          metadata:
+            type: object
+          spec:
+            description: TykPortalOrganisationSpec defines the desired state of TykPortalOrganisation.
+            properties:
+              contextRef:
+                description: |-
+                  Context names the OperatorContext that holds the Developer Portal address and
+                  token (portal_url and portal_auth). It defaults to the resource's own namespace; an
+                  OperatorContext in another namespace may be used only when it carries the label
+                  tyk.tyk.io/allow-cross-namespace: "true". Immutable.
+                properties:
+                  name:
+                    description: k8s resource name
+                    type: string
+                  namespace:
+                    description: |-
+                      The k8s namespace of the resource being targeted. When omitted this will be
+                      set to the namespace of the object that is being reconciled.
+                    type: string
+                required:
+                - name
+                type: object
+                x-kubernetes-validations:
+                - message: contextRef is immutable; create a new TykPortalOrganisation
+                    to target a different Portal
+                  rule: self == oldSelf
+              deletionPolicy:
+                description: |-
+                  DeletionPolicy says what happens to the Portal organisation when this resource is
+                  deleted. Deleting an organisation deletes its teams, revokes its developers' apps
+                  and credentials, and moves its developers to the Default Organisation.
+                properties:
+                  portal:
+                    description: |-
+                      Portal is Delete (the default when unset) or Orphan. Orphan removes the finalizer
+                      without calling the Portal and leaves the Portal record in place; applying the same
+                      resource again, in this or another cluster, takes that record over. Set Orphan only
+                      for a cluster migration, and remove it afterwards.
+                    enum:
+                    - Delete
+                    - Orphan
+                    type: string
+                type: object
+              displayName:
+                description: |-
+                  DisplayName is the organisation's name in the Portal. The Portal keeps names
+                  unique: a name another organisation holds is reported with reason NameConflict.
+                  A change renames the organisation; the Default team the Portal created with it
+                  keeps its first name.
+                maxLength: 255
+                pattern: \S
+                type: string
+            required:
+            - displayName
+            type: object
+            x-kubernetes-validations:
+            - message: contextRef is immutable; create a new TykPortalOrganisation
+                to target a different Portal
+              rule: has(self.contextRef) == has(oldSelf.contextRef)
+          status:
+            description: TykPortalOrganisationStatus defines the observed state of
+              TykPortalOrganisation.
+            properties:
+              cid:
+                description: |-
+                  CID is the Portal custom id of the organisation: namespace/name, base64url encoded.
+                  Other resources name the organisation by it, for example in a catalogue audience.
+                type: string
+              conditions:
+                description: Conditions are Ready, ResolvedRefs and Synced.
+                items:
+                  description: Condition contains details for one aspect of the current
+                    state of this API Resource.
+                  properties:
+                    lastTransitionTime:
+                      description: |-
+                        lastTransitionTime is the last time the condition transitioned from one status to another.
+                        This should be when the underlying condition changed.  If that is not known, then using the time when the API field changed is acceptable.
+                      format: date-time
+                      type: string
+                    message:
+                      description: |-
+                        message is a human readable message indicating details about the transition.
+                        This may be an empty string.
+                      maxLength: 32768
+                      type: string
+                    observedGeneration:
+                      description: |-
+                        observedGeneration represents the .metadata.generation that the condition was set based upon.
+                        For instance, if .metadata.generation is currently 12, but the .status.conditions[x].observedGeneration is 9, the condition is out of date
+                        with respect to the current state of the instance.
+                      format: int64
+                      minimum: 0
+                      type: integer
+                    reason:
+                      description: |-
+                        reason contains a programmatic identifier indicating the reason for the condition's last transition.
+                        Producers of specific condition types may define expected values and meanings for this field,
+                        and whether the values are considered a guaranteed API.
+                        The value should be a CamelCase string.
+                        This field may not be empty.
+                      maxLength: 1024
+                      minLength: 1
+                      pattern: ^[A-Za-z]([A-Za-z0-9_,:]*[A-Za-z0-9_])?$
+                      type: string
+                    status:
+                      description: status of the condition, one of True, False, Unknown.
+                      enum:
+                      - "True"
+                      - "False"
+                      - Unknown
+                      type: string
+                    type:
+                      description: type of condition in CamelCase or in foo.example.com/CamelCase.
+                      maxLength: 316
+                      pattern: ^([a-z0-9]([-a-z0-9]*[a-z0-9])?(\.[a-z0-9]([-a-z0-9]*[a-z0-9])?)*/)?(([A-Za-z0-9][-A-Za-z0-9_.]*)?[A-Za-z0-9])$
+                      type: string
+                  required:
+                  - lastTransitionTime
+                  - message
+                  - reason
+                  - status
+                  - type
+                  type: object
+                type: array
+                x-kubernetes-list-map-keys:
+                - type
+                x-kubernetes-list-type: map
+              id:
+                description: ID is the Portal's numeric id of the organisation.
+                type: integer
+              latestTransaction:
+                description: LatestTransaction provides status information about the
+                  last reconciliation.
+                properties:
+                  error:
+                    description: Error corresponds to the error happened on Tyk API
+                      level, if any.
+                    type: string
+                  status:
+                    description: Status corresponds to the status of the last transaction.
+                    type: string
+                  time:
+                    description: Time corresponds to the time of last transaction.
+                    format: date-time
+                    type: string
+                type: object
+            type: object
+        required:
+        - spec
+        type: object
+    served: true
+    storage: true
+    subresources:
+      status: {}
+---
+apiVersion: apiextensions.k8s.io/v1
+kind: CustomResourceDefinition
+metadata:
+  annotations:
+    controller-gen.kubebuilder.io/version: v0.22.0
+  name: tykportalplans.tyk.tyk.io
+spec:
+  group: tyk.tyk.io
+  names:
+    categories:
+    - tyk
+    kind: TykPortalPlan
+    listKind: TykPortalPlanList
+    plural: tykportalplans
+    shortNames:
+    - tykplans
+    singular: tykportalplan
+  scope: Namespaced
+  versions:
+  - additionalPrinterColumns:
+    - jsonPath: .status.name
+      name: Portal Name
+      type: string
+    - jsonPath: .status.policyID
+      name: Policy
+      type: string
+    - jsonPath: .status.conditions[?(@.type=="Ready")].status
+      name: Ready
+      type: string
+    - jsonPath: .status.conditions[?(@.type=="Ready")].reason
+      name: Reason
+      type: string
+    - jsonPath: .status.latestTransaction.status
+      name: SyncStatus
+      type: string
+    name: v1alpha1
+    schema:
+      openAPIV3Schema:
+        description: |-
+          TykPortalPlan is an access plan in the Tyk Developer Portal, with the Dashboard policy
+          the Portal creates for it.
+        properties:
+          apiVersion:
+            description: |-
+              APIVersion defines the versioned schema of this representation of an object.
+              Servers should convert recognized schemas to the latest internal value, and
+              may reject unrecognized values.
+              More info: https://git.k8s.io/community/contributors/devel/sig-architecture/api-conventions.md#resources
+            type: string
+          kind:
+            description: |-
+              Kind is a string value representing the REST resource this object represents.
+              Servers may infer this from the endpoint the client submits requests to.
+              Cannot be updated.
+              In CamelCase.
+              More info: https://git.k8s.io/community/contributors/devel/sig-architecture/api-conventions.md#types-kinds
+            type: string
+          metadata:
+            type: object
+          spec:
+            description: TykPortalPlanSpec defines the desired state of TykPortalPlan.
+            properties:
+              accessRequestQuota:
+                description: |-
+                  AccessRequestQuota limits how often one developer may request access to the plan.
+                  It defaults to unlimited.
+                properties:
+                  max:
+                    description: Max is the number of access requests a developer
+                      may make in each period.
+                    format: int64
+                    minimum: 0
+                    type: integer
+                  renewalRate:
+                    description: RenewalRate is the period, in seconds.
+                    format: int64
+                    minimum: 0
+                    type: integer
+                  unlimited:
+                    description: Unlimited lets a developer request access any number
+                      of times.
+                    type: boolean
+                type: object
+                x-kubernetes-validations:
+                - message: 'set unlimited: true, or a max and renewalRate that are
+                    both greater than 0; the Portal treats a quota with no renewal
+                    period as unlimited, and a max of 0 blocks every request'
+                  rule: '(has(self.unlimited) && self.unlimited) ? (!has(self.max)
+                    && !has(self.renewalRate)) : (has(self.max) && has(self.renewalRate)
+                    && self.max > 0 && self.renewalRate > 0)'
+              autoApproveAccessRequests:
+                description: AutoApproveAccessRequests approves access requests for
+                  the plan without a review.
+                type: boolean
+              contextRef:
+                description: |-
+                  Context names the OperatorContext that holds the Developer Portal address and
+                  token (portal_url and portal_auth). It defaults to the resource's own namespace; an
+                  OperatorContext in another namespace may be used only when it carries the label
+                  tyk.tyk.io/allow-cross-namespace: "true". Immutable.
+                properties:
+                  name:
+                    description: k8s resource name
+                    type: string
+                  namespace:
+                    description: |-
+                      The k8s namespace of the resource being targeted. When omitted this will be
+                      set to the namespace of the object that is being reconciled.
+                    type: string
+                required:
+                - name
+                type: object
+                x-kubernetes-validations:
+                - message: contextRef is immutable; create a new TykPortalPlan to
+                    target a different Portal
+                  rule: self == oldSelf
+              description:
+                description: Description is shown to developers with the plan.
+                type: string
+              displayName:
+                description: DisplayName is the name developers see.
+                type: string
+              jwtScope:
+                description: JWTScope is the scope a JWT must carry to use the plan.
+                type: string
+              keyExpiresIn:
+                description: |-
+                  KeyExpiresIn is how long a key issued under the plan lives, in seconds. 0 means it
+                  never expires.
+                format: int64
+                minimum: 0
+                type: integer
+              metaData:
+                description: |-
+                  MetaData is set on the Dashboard policy and copied into the sessions of keys issued
+                  under the plan.
+                items:
+                  description: |-
+                    PortalPlanMetaData is one key and value of the plan's Dashboard policy metadata, which
+                    is copied into the sessions of keys issued under the plan.
+                  properties:
+                    key:
+                      description: Key of the entry.
+                      maxLength: 255
+                      minLength: 1
+                      type: string
+                    value:
+                      description: Value of the entry.
+                      type: string
+                  required:
+                  - key
+                  type: object
+                maxItems: 100
+                type: array
+                x-kubernetes-list-map-keys:
+                - key
+                x-kubernetes-list-type: map
+              productRefs:
+                description: |-
+                  ProductRefs names the TykPortalProducts in the same namespace the plan applies to.
+                  The plan is written to the Portal only once every one of them has been created.
+                items:
+                  description: PortalLocalObjectReference names an object in the same
+                    namespace.
+                  properties:
+                    name:
+                      description: Name of the referenced object.
+                      maxLength: 253
+                      minLength: 1
+                      type: string
+                  required:
+                  - name
+                  type: object
+                maxItems: 100
+                type: array
+                x-kubernetes-list-map-keys:
+                - name
+                x-kubernetes-list-type: map
+              providerRef:
+                description: |-
+                  ProviderRef names the TykPortalProvider in the same namespace whose Dashboard holds
+                  the plan's policy. The policy carries that provider's policy tags. Immutable:
+                  delete and recreate the TykPortalPlan to move it to another provider.
+                properties:
+                  name:
+                    description: Name of the referenced object.
+                    maxLength: 253
+                    minLength: 1
+                    type: string
+                required:
+                - name
+                type: object
+                x-kubernetes-validations:
+                - message: providerRef is immutable; delete and recreate the TykPortalPlan
+                    to move it to another provider
+                  rule: self == oldSelf
+              quota:
+                description: Quota is the usage quota on API traffic, set on the Dashboard
+                  policy.
+                properties:
+                  max:
+                    description: Max is the number of requests allowed before the
+                      quota renews.
+                    format: int64
+                    minimum: 0
+                    type: integer
+                  renewalRate:
+                    description: RenewalRate is how often the quota renews, in seconds.
+                    format: int64
+                    minimum: 0
+                    type: integer
+                  unlimited:
+                    description: Unlimited turns the quota off. Leave max and renewalRate
+                      unset when it is true.
+                    type: boolean
+                type: object
+                x-kubernetes-validations:
+                - message: 'set unlimited: true, or a max greater than 0'
+                  rule: '(has(self.unlimited) && self.unlimited) ? (!has(self.max)
+                    && !has(self.renewalRate)) : (has(self.max) && self.max > 0)'
+              rateLimit:
+                description: RateLimit is the rate limit on API traffic, set on the
+                  Dashboard policy.
+                properties:
+                  per:
+                    description: Per is the period, in seconds.
+                    format: int64
+                    minimum: 0
+                    type: integer
+                  rate:
+                    description: Rate is the number of requests allowed in each period.
+                    format: int64
+                    minimum: 0
+                    type: integer
+                  unlimited:
+                    description: Unlimited turns the rate limit off. Leave rate and
+                      per unset when it is true.
+                    type: boolean
+                type: object
+                x-kubernetes-validations:
+                - message: 'set unlimited: true, or a rate and per that are both greater
+                    than 0'
+                  rule: '(has(self.unlimited) && self.unlimited) ? (!has(self.rate)
+                    && !has(self.per)) : (has(self.rate) && has(self.per) && self.rate
+                    > 0 && self.per > 0)'
+            required:
+            - providerRef
+            - quota
+            - rateLimit
+            type: object
+            x-kubernetes-validations:
+            - message: contextRef is immutable; create a new TykPortalPlan to target
+                a different Portal
+              rule: has(self.contextRef) == has(oldSelf.contextRef)
+          status:
+            description: TykPortalPlanStatus defines the observed state of TykPortalPlan.
+            properties:
+              cid:
+                description: 'CID is the Portal custom id of the plan: namespace/name,
+                  base64url encoded.'
+                type: string
+              conditions:
+                description: Conditions are Ready, ResolvedRefs and Synced.
+                items:
+                  description: Condition contains details for one aspect of the current
+                    state of this API Resource.
+                  properties:
+                    lastTransitionTime:
+                      description: |-
+                        lastTransitionTime is the last time the condition transitioned from one status to another.
+                        This should be when the underlying condition changed.  If that is not known, then using the time when the API field changed is acceptable.
+                      format: date-time
+                      type: string
+                    message:
+                      description: |-
+                        message is a human readable message indicating details about the transition.
+                        This may be an empty string.
+                      maxLength: 32768
+                      type: string
+                    observedGeneration:
+                      description: |-
+                        observedGeneration represents the .metadata.generation that the condition was set based upon.
+                        For instance, if .metadata.generation is currently 12, but the .status.conditions[x].observedGeneration is 9, the condition is out of date
+                        with respect to the current state of the instance.
+                      format: int64
+                      minimum: 0
+                      type: integer
+                    reason:
+                      description: |-
+                        reason contains a programmatic identifier indicating the reason for the condition's last transition.
+                        Producers of specific condition types may define expected values and meanings for this field,
+                        and whether the values are considered a guaranteed API.
+                        The value should be a CamelCase string.
+                        This field may not be empty.
+                      maxLength: 1024
+                      minLength: 1
+                      pattern: ^[A-Za-z]([A-Za-z0-9_,:]*[A-Za-z0-9_])?$
+                      type: string
+                    status:
+                      description: status of the condition, one of True, False, Unknown.
+                      enum:
+                      - "True"
+                      - "False"
+                      - Unknown
+                      type: string
+                    type:
+                      description: type of condition in CamelCase or in foo.example.com/CamelCase.
+                      maxLength: 316
+                      pattern: ^([a-z0-9]([-a-z0-9]*[a-z0-9])?(\.[a-z0-9]([-a-z0-9]*[a-z0-9])?)*/)?(([A-Za-z0-9][-A-Za-z0-9_.]*)?[A-Za-z0-9])$
+                      type: string
+                  required:
+                  - lastTransitionTime
+                  - message
+                  - reason
+                  - status
+                  - type
+                  type: object
+                type: array
+                x-kubernetes-list-map-keys:
+                - type
+                x-kubernetes-list-type: map
+              latestTransaction:
+                description: LatestTransaction provides status information about the
+                  last reconciliation.
+                properties:
+                  error:
+                    description: Error corresponds to the error happened on Tyk API
+                      level, if any.
+                    type: string
+                  status:
+                    description: Status corresponds to the status of the last transaction.
+                    type: string
+                  time:
+                    description: Time corresponds to the time of last transaction.
+                    format: date-time
+                    type: string
+                type: object
+              name:
+                description: |-
+                  Name is the plan's internal Portal name, <namespace>/<name>-<hash>. It is also the
+                  name of its Dashboard policy.
+                type: string
+              policyID:
+                description: PolicyID is the id of the Dashboard policy the Portal
+                  created for the plan.
+                type: string
+              productIDs:
+                description: ProductIDs are the Portal product ids productRefs resolved
+                  to, in spec order.
+                items:
+                  type: integer
+                type: array
+              providerID:
+                description: ProviderID is the Portal provider id providerRef resolved
+                  to.
+                type: integer
+              specHash:
+                description: |-
+                  SpecHash is the hash of the plan as last written to the Portal, with its references
+                  resolved. A different hash means the plan must be written again.
+                type: string
+            type: object
+        required:
+        - spec
+        type: object
+    served: true
+    storage: true
+    subresources:
+      status: {}
+---
+apiVersion: apiextensions.k8s.io/v1
+kind: CustomResourceDefinition
+metadata:
+  annotations:
+    controller-gen.kubebuilder.io/version: v0.22.0
+  name: tykportalproducts.tyk.tyk.io
+spec:
+  group: tyk.tyk.io
+  names:
+    categories:
+    - tyk
+    kind: TykPortalProduct
+    listKind: TykPortalProductList
+    plural: tykportalproducts
+    shortNames:
+    - tykproducts
+    singular: tykportalproduct
+  scope: Namespaced
+  versions:
+  - additionalPrinterColumns:
+    - jsonPath: .status.name
+      name: Portal Name
+      type: string
+    - jsonPath: .status.policyID
+      name: Policy
+      priority: 1
+      type: string
+    - jsonPath: .status.conditions[?(@.type=="Ready")].status
+      name: Ready
+      type: string
+    - jsonPath: .status.conditions[?(@.type=="Ready")].reason
+      name: Reason
+      type: string
+    - jsonPath: .status.latestTransaction.status
+      name: SyncStatus
+      type: string
+    name: v1alpha1
+    schema:
+      openAPIV3Schema:
+        description: TykPortalProduct is an API product in the Tyk Developer Portal.
+        properties:
+          apiVersion:
+            description: |-
+              APIVersion defines the versioned schema of this representation of an object.
+              Servers should convert recognized schemas to the latest internal value, and
+              may reject unrecognized values.
+              More info: https://git.k8s.io/community/contributors/devel/sig-architecture/api-conventions.md#resources
+            type: string
+          kind:
+            description: |-
+              Kind is a string value representing the REST resource this object represents.
+              Servers may infer this from the endpoint the client submits requests to.
+              Cannot be updated.
+              In CamelCase.
+              More info: https://git.k8s.io/community/contributors/devel/sig-architecture/api-conventions.md#types-kinds
+            type: string
+          metadata:
+            type: object
+          spec:
+            description: TykPortalProductSpec defines the desired state of TykPortalProduct.
+            properties:
+              apiIDs:
+                description: APIIDs lists Dashboard api_id values of APIs the operator
+                  does not manage.
+                items:
+                  minLength: 1
+                  type: string
+                maxItems: 100
+                type: array
+                x-kubernetes-list-type: set
+              apiRefs:
+                description: |-
+                  APIRefs names Tyk API resources in the same namespace that the product grants
+                  access to. List an API with mutual TLS in apiIDs instead: Portal writes developer
+                  certificates into the API definition, and the operator would remove them.
+                items:
+                  description: |-
+                    PortalProductAPIReference names a Tyk API resource in the same namespace. It has the
+                    shape of the Gateway API LocalObjectReference, with group defaulting to tyk.tyk.io.
+                  properties:
+                    group:
+                      default: tyk.tyk.io
+                      description: Group of the referenced resource.
+                      enum:
+                      - tyk.tyk.io
+                      type: string
+                    kind:
+                      description: Kind of the referenced resource.
+                      enum:
+                      - ApiDefinition
+                      - TykOasApiDefinition
+                      - TykStreamsApiDefinition
+                      - TykMcpProxyDefinition
+                      type: string
+                    name:
+                      description: Name of the referenced resource.
+                      minLength: 1
+                      type: string
+                  required:
+                  - kind
+                  - name
+                  type: object
+                maxItems: 100
+                type: array
+                x-kubernetes-list-type: atomic
+              content:
+                description: Content is the long description shown on the product
+                  page.
+                type: string
+              contextRef:
+                description: |-
+                  Context names the OperatorContext that holds the Developer Portal address and
+                  token (portal_url and portal_auth). It defaults to the resource's own namespace; an
+                  OperatorContext in another namespace may be used only when it carries the label
+                  tyk.tyk.io/allow-cross-namespace: "true". Immutable.
+                properties:
+                  name:
+                    description: k8s resource name
+                    type: string
+                  namespace:
+                    description: |-
+                      The k8s namespace of the resource being targeted. When omitted this will be
+                      set to the namespace of the object that is being reconciled.
+                    type: string
+                required:
+                - name
+                type: object
+                x-kubernetes-validations:
+                - message: contextRef is immutable; create a new TykPortalProduct
+                    to target a different Portal
+                  rule: self == oldSelf
+              dcrClientTypeRefs:
+                description: |-
+                  DCRClientTypeRefs are the client types developers choose from when they request
+                  access to this product. Each names a TykPortalOAuthProvider in the same namespace
+                  and on the same OperatorContext, and one of its clientTypes by key. All entries
+                  name the same provider. Set it exactly when dcrEnabled is true.
+
+                  The product is written once every provider named here is Ready; until then it
+                  reports ResolvedRefs=False. Renaming a client type in its provider is not a change
+                  here. Client types attached to the product in the Portal by hand are removed.
+                items:
+                  description: |-
+                    PortalProductClientTypeRef names one client type of a TykPortalOAuthProvider in the same
+                    namespace. The fields are flat so the list can be keyed by both.
+                  properties:
+                    key:
+                      description: Key is the key of one of that provider's clientTypes.
+                      maxLength: 63
+                      minLength: 1
+                      pattern: ^[a-z0-9]([-a-z0-9]*[a-z0-9])?$
+                      type: string
+                    oauthProviderName:
+                      description: OAuthProviderName is the name of the TykPortalOAuthProvider.
+                      maxLength: 253
+                      minLength: 1
+                      type: string
+                  required:
+                  - key
+                  - oauthProviderName
+                  type: object
+                maxItems: 100
+                type: array
+                x-kubernetes-list-map-keys:
+                - oauthProviderName
+                - key
+                x-kubernetes-list-type: map
+              dcrEnabled:
+                description: |-
+                  DCREnabled turns on Dynamic Client Registration for this product. It needs the
+                  Portal's Client IdP Registry (TYK_PORTAL_ENABLEIDPREGISTRY=true); without it the
+                  product is not written and reports Ready=False. It needs at least one entry in
+                  dcrClientTypeRefs.
+                type: boolean
+              description:
+                description: Description is the short description shown in the catalogue.
+                type: string
+              displayName:
+                description: DisplayName is the name developers see.
+                type: string
+              isDocumentationOnly:
+                description: |-
+                  IsDocumentationOnly makes a product that only shows documentation and has no
+                  Dashboard access policy. Portal cannot switch a product between the two modes, so
+                  this is immutable: delete and recreate the resource to change it.
+                type: boolean
+                x-kubernetes-validations:
+                - message: isDocumentationOnly is immutable; delete and recreate the
+                    TykPortalProduct to change it
+                  rule: self == oldSelf
+              logo:
+                description: Logo is the product logo.
+                properties:
+                  configMapRef:
+                    description: ConfigMapRef reads the image from a ConfigMap key.
+                    properties:
+                      key:
+                        description: Key in the ConfigMap's binaryData. A key found
+                          only in data is read as text.
+                        minLength: 1
+                        pattern: ^[^/]+\.([jJ][pP][eE]?[gG]|[pP][nN][gG]|[gG][iI][fF]|[bB][mM][pP]|[tT][iI][fF][fF]?)$
+                        type: string
+                      name:
+                        description: Name of the ConfigMap.
+                        minLength: 1
+                        type: string
+                    required:
+                    - key
+                    - name
+                    type: object
+                  inline:
+                    description: Inline holds the image in the resource.
+                    properties:
+                      data:
+                        description: |-
+                          Data is the image, base64 encoded. It is limited to 256 KiB of base64 text (about
+                          192 KiB of image) to keep the resource small; use configMapRef for larger images.
+                        format: byte
+                        maxLength: 262144
+                        type: string
+                      fileName:
+                        description: |-
+                          FileName is the name Portal stores the image under. Portal checks the format by
+                          its extension: .jpg, .jpeg, .png, .gif, .bmp, .tif or .tiff.
+                        maxLength: 255
+                        minLength: 1
+                        pattern: ^[^/]+\.([jJ][pP][eE]?[gG]|[pP][nN][gG]|[gG][iI][fF]|[bB][mM][pP]|[tT][iI][fF][fF]?)$
+                        type: string
+                    required:
+                    - data
+                    - fileName
+                    type: object
+                type: object
+                x-kubernetes-validations:
+                - message: exactly one of configMapRef or inline must be set
+                  rule: has(self.configMapRef) != has(self.inline)
+              preview:
+                description: Preview is the image shown for the product in the catalogue.
+                properties:
+                  configMapRef:
+                    description: ConfigMapRef reads the image from a ConfigMap key.
+                    properties:
+                      key:
+                        description: Key in the ConfigMap's binaryData. A key found
+                          only in data is read as text.
+                        minLength: 1
+                        pattern: ^[^/]+\.([jJ][pP][eE]?[gG]|[pP][nN][gG]|[gG][iI][fF]|[bB][mM][pP]|[tT][iI][fF][fF]?)$
+                        type: string
+                      name:
+                        description: Name of the ConfigMap.
+                        minLength: 1
+                        type: string
+                    required:
+                    - key
+                    - name
+                    type: object
+                  inline:
+                    description: Inline holds the image in the resource.
+                    properties:
+                      data:
+                        description: |-
+                          Data is the image, base64 encoded. It is limited to 256 KiB of base64 text (about
+                          192 KiB of image) to keep the resource small; use configMapRef for larger images.
+                        format: byte
+                        maxLength: 262144
+                        type: string
+                      fileName:
+                        description: |-
+                          FileName is the name Portal stores the image under. Portal checks the format by
+                          its extension: .jpg, .jpeg, .png, .gif, .bmp, .tif or .tiff.
+                        maxLength: 255
+                        minLength: 1
+                        pattern: ^[^/]+\.([jJ][pP][eE]?[gG]|[pP][nN][gG]|[gG][iI][fF]|[bB][mM][pP]|[tT][iI][fF][fF]?)$
+                        type: string
+                    required:
+                    - data
+                    - fileName
+                    type: object
+                type: object
+                x-kubernetes-validations:
+                - message: exactly one of configMapRef or inline must be set
+                  rule: has(self.configMapRef) != has(self.inline)
+              providerID:
+                description: |-
+                  ProviderID is the Portal id of the provider (the Dashboard connection) the product
+                  belongs to. Set exactly one of providerID and providerRef. Immutable.
+
+                  Deleting that provider in the Portal also deletes its products.
+                minimum: 1
+                type: integer
+                x-kubernetes-validations:
+                - message: providerID is immutable
+                  rule: self == oldSelf
+              providerRef:
+                description: |-
+                  ProviderRef names a TykPortalProvider in the same namespace and on the same
+                  OperatorContext. The product is written under that provider's Portal id once the
+                  provider is in the Portal and Synced at its current generation; until then, and
+                  while the provider is being deleted, it reports ResolvedRefs=False with reason
+                  RefNotReady. A provider on another OperatorContext gives RefNotPermitted. The
+                  provider's delete waits until no product written under it remains. Immutable.
+                properties:
+                  name:
+                    description: Name of the referenced object.
+                    maxLength: 253
+                    minLength: 1
+                    type: string
+                required:
+                - name
+                type: object
+                x-kubernetes-validations:
+                - message: providerRef is immutable
+                  rule: self == oldSelf
+              scopes:
+                description: |-
+                  Scopes are the OAuth 2.0 scopes of a DCR product. When a developer's access request
+                  is approved, the Portal maps each scope to the product's Dashboard policy in the
+                  Client IdP Registry, so a token that carries one of them reaches the product's
+                  APIs. Each scope must exist in the identity provider and be allowed for client
+                  registration there, and must differ from the jwtScope of the product's plans and
+                  from the scopes of other products on the same APIs: the registry keeps one policy
+                  per scope. Set a non-empty list only when dcrEnabled is true.
+
+                  When set, the list replaces the product's scopes in the Portal, and scopes edited
+                  in the Portal are set back; an empty list clears them. When unset, the operator
+                  leaves the Portal's scopes as they are, so scopes set by hand before this field
+                  existed keep working.
+                items:
+                  description: |-
+                    PortalScopeName is an OAuth 2.0 scope name: printable ASCII without a space, double
+                    quote or backslash (RFC 6749, section 3.3). A comma is refused too, because the Portal
+                    stores a product's scopes as one comma-separated string.
+                  maxLength: 255
+                  minLength: 1
+                  pattern: ^[\x21\x23-\x2B\x2D-\x5B\x5D-\x7E]+$
+                  type: string
+                maxItems: 100
+                type: array
+                x-kubernetes-list-type: set
+              tags:
+                description: |-
+                  Tags lists tag names. Missing tags are created in the Portal; tags are never
+                  deleted.
+                items:
+                  description: |-
+                    PortalTagName is a Portal tag name. Portal stores tags in lowercase and accepts only
+                    these characters, so the pattern keeps Portal from rewriting a name.
+                  maxLength: 255
+                  pattern: ^[a-z0-9-_/.]+$
+                  type: string
+                maxItems: 100
+                type: array
+                x-kubernetes-list-type: set
+            required:
+            - isDocumentationOnly
+            type: object
+            x-kubernetes-validations:
+            - message: exactly one of providerID or providerRef must be set
+              rule: has(self.providerID) != has(self.providerRef)
+            - message: providerID and providerRef are immutable; delete and recreate
+                the TykPortalProduct to move it to another provider
+              rule: has(self.providerID) == has(oldSelf.providerID) && has(self.providerRef)
+                == has(oldSelf.providerRef)
+            - message: contextRef is immutable; create a new TykPortalProduct to target
+                a different Portal
+              rule: has(self.contextRef) == has(oldSelf.contextRef)
+            - message: 'dcrEnabled needs at least one entry in dcrClientTypeRefs:
+                developers cannot request access to a DCR product without a client
+                type'
+              rule: '!(has(self.dcrEnabled) && self.dcrEnabled) || (has(self.dcrClientTypeRefs)
+                && size(self.dcrClientTypeRefs) > 0)'
+            - message: dcrClientTypeRefs is only used when dcrEnabled is true
+              rule: (has(self.dcrEnabled) && self.dcrEnabled) || !has(self.dcrClientTypeRefs)
+                || size(self.dcrClientTypeRefs) == 0
+            - message: 'scopes are only used when dcrEnabled is true: set dcrEnabled:
+                true, or set scopes: [] to clear them (removing the field leaves the
+                Portal''s scopes as they are)'
+              rule: (has(self.dcrEnabled) && self.dcrEnabled) || !has(self.scopes)
+                || size(self.scopes) == 0
+            - message: scopes joined with commas must be at most 255 characters, the
+                size of the Portal's scopes column on MySQL
+              rule: '!has(self.scopes) || size(self.scopes.join('','')) <= 255'
+            - message: all dcrClientTypeRefs must name the same oauthProviderName
+              rule: '!has(self.dcrClientTypeRefs) || self.dcrClientTypeRefs.all(r,
+                r.oauthProviderName == self.dcrClientTypeRefs[0].oauthProviderName)'
+            - message: a documentation-only product lists no APIs; any other product
+                lists at least one API in apiRefs or apiIDs
+              rule: 'self.isDocumentationOnly ? ((has(self.apiRefs) ? size(self.apiRefs)
+                : 0) + (has(self.apiIDs) ? size(self.apiIDs) : 0) == 0) : ((has(self.apiRefs)
+                ? size(self.apiRefs) : 0) + (has(self.apiIDs) ? size(self.apiIDs)
+                : 0) > 0)'
+          status:
+            description: TykPortalProductStatus defines the observed state of TykPortalProduct.
+            properties:
+              apiIDs:
+                description: |-
+                  APIIDs are the Dashboard api_id values the product was last written with: the
+                  resolved apiRefs followed by apiIDs.
+                items:
+                  type: string
+                type: array
+              cid:
+                description: 'CID is the Portal custom id of the product: namespace/name,
+                  base64url encoded.'
+                type: string
+              conditions:
+                description: Conditions are Ready, ResolvedRefs and Synced.
+                items:
+                  description: Condition contains details for one aspect of the current
+                    state of this API Resource.
+                  properties:
+                    lastTransitionTime:
+                      description: |-
+                        lastTransitionTime is the last time the condition transitioned from one status to another.
+                        This should be when the underlying condition changed.  If that is not known, then using the time when the API field changed is acceptable.
+                      format: date-time
+                      type: string
+                    message:
+                      description: |-
+                        message is a human readable message indicating details about the transition.
+                        This may be an empty string.
+                      maxLength: 32768
+                      type: string
+                    observedGeneration:
+                      description: |-
+                        observedGeneration represents the .metadata.generation that the condition was set based upon.
+                        For instance, if .metadata.generation is currently 12, but the .status.conditions[x].observedGeneration is 9, the condition is out of date
+                        with respect to the current state of the instance.
+                      format: int64
+                      minimum: 0
+                      type: integer
+                    reason:
+                      description: |-
+                        reason contains a programmatic identifier indicating the reason for the condition's last transition.
+                        Producers of specific condition types may define expected values and meanings for this field,
+                        and whether the values are considered a guaranteed API.
+                        The value should be a CamelCase string.
+                        This field may not be empty.
+                      maxLength: 1024
+                      minLength: 1
+                      pattern: ^[A-Za-z]([A-Za-z0-9_,:]*[A-Za-z0-9_])?$
+                      type: string
+                    status:
+                      description: status of the condition, one of True, False, Unknown.
+                      enum:
+                      - "True"
+                      - "False"
+                      - Unknown
+                      type: string
+                    type:
+                      description: type of condition in CamelCase or in foo.example.com/CamelCase.
+                      maxLength: 316
+                      pattern: ^([a-z0-9]([-a-z0-9]*[a-z0-9])?(\.[a-z0-9]([-a-z0-9]*[a-z0-9])?)*/)?(([A-Za-z0-9][-A-Za-z0-9_.]*)?[A-Za-z0-9])$
+                      type: string
+                  required:
+                  - lastTransitionTime
+                  - message
+                  - reason
+                  - status
+                  - type
+                  type: object
+                type: array
+                x-kubernetes-list-map-keys:
+                - type
+                x-kubernetes-list-type: map
+              dcrClientTypeRefs:
+                description: |-
+                  DCRClientTypeRefs are the client types the Portal product holds, recorded once they
+                  are attached and detached, even if a later step of the reconcile fails. When one goes
+                  from here, its TykPortalOAuthProvider is woken, because it may be waiting to remove
+                  that client type.
+                items:
+                  description: |-
+                    PortalProductClientTypeRef names one client type of a TykPortalOAuthProvider in the same
+                    namespace. The fields are flat so the list can be keyed by both.
+                  properties:
+                    key:
+                      description: Key is the key of one of that provider's clientTypes.
+                      maxLength: 63
+                      minLength: 1
+                      pattern: ^[a-z0-9]([-a-z0-9]*[a-z0-9])?$
+                      type: string
+                    oauthProviderName:
+                      description: OAuthProviderName is the name of the TykPortalOAuthProvider.
+                      maxLength: 253
+                      minLength: 1
+                      type: string
+                  required:
+                  - key
+                  - oauthProviderName
+                  type: object
+                type: array
+              id:
+                description: ID is the Portal's numeric id of the product.
+                type: integer
+              latestTransaction:
+                description: LatestTransaction provides status information about the
+                  last reconciliation.
+                properties:
+                  error:
+                    description: Error corresponds to the error happened on Tyk API
+                      level, if any.
+                    type: string
+                  status:
+                    description: Status corresponds to the status of the last transaction.
+                    type: string
+                  time:
+                    description: Time corresponds to the time of last transaction.
+                    format: date-time
+                    type: string
+                type: object
+              logoHash:
+                description: LogoHash is the SHA-256 of the last logo uploaded to
+                  the Portal.
+                type: string
+              name:
+                description: |-
+                  Name is the product's internal Portal name, <namespace>/<name>-<hash>. Portal
+                  derives the developer-site path and the Dashboard policy name from it.
+                type: string
+              policyID:
+                description: |-
+                  PolicyID is the id of the Dashboard access policy Portal created for the product.
+                  It is empty for a documentation-only product.
+                type: string
+              previewHash:
+                description: PreviewHash is the SHA-256 of the last preview image
+                  uploaded to the Portal.
+                type: string
+              providerID:
+                description: ProviderID is the Portal provider the product belongs
+                  to.
+                type: integer
+              scopes:
+                description: Scopes are the scopes the Portal product holds, as read
+                  back from the Portal.
+                items:
+                  type: string
+                type: array
+                x-kubernetes-list-type: atomic
+            type: object
+        required:
+        - spec
+        type: object
+    served: true
+    storage: true
+    subresources:
+      status: {}
+---
+apiVersion: apiextensions.k8s.io/v1
+kind: CustomResourceDefinition
+metadata:
+  annotations:
+    controller-gen.kubebuilder.io/version: v0.22.0
+  name: tykportalproviders.tyk.tyk.io
+spec:
+  group: tyk.tyk.io
+  names:
+    categories:
+    - tyk
+    kind: TykPortalProvider
+    listKind: TykPortalProviderList
+    plural: tykportalproviders
+    shortNames:
+    - tykproviders
+    singular: tykportalprovider
+  scope: Namespaced
+  versions:
+  - additionalPrinterColumns:
+    - jsonPath: .status.conditions[?(@.type=="Ready")].status
+      name: Ready
+      type: string
+    - jsonPath: .status.conditions[?(@.type=="Synced")].status
+      name: Synced
+      type: string
+    - jsonPath: .status.conditions[?(@.type=="DashboardConnected")].status
+      name: Dashboard
+      type: string
+    - jsonPath: .metadata.creationTimestamp
+      name: Age
+      type: date
+    name: v1alpha1
+    schema:
+      openAPIV3Schema:
+        description: |-
+          TykPortalProvider is a Developer Portal provider: the Portal's connection to one Tyk
+          Dashboard.
+        properties:
+          apiVersion:
+            description: |-
+              APIVersion defines the versioned schema of this representation of an object.
+              Servers should convert recognized schemas to the latest internal value, and
+              may reject unrecognized values.
+              More info: https://git.k8s.io/community/contributors/devel/sig-architecture/api-conventions.md#resources
+            type: string
+          kind:
+            description: |-
+              Kind is a string value representing the REST resource this object represents.
+              Servers may infer this from the endpoint the client submits requests to.
+              Cannot be updated.
+              In CamelCase.
+              More info: https://git.k8s.io/community/contributors/devel/sig-architecture/api-conventions.md#types-kinds
+            type: string
+          metadata:
+            type: object
+          spec:
+            description: TykPortalProviderSpec defines the desired state of TykPortalProvider.
+            properties:
+              contextRef:
+                description: |-
+                  Context names the OperatorContext that holds the Developer Portal address and
+                  token (portal_url and portal_auth). It defaults to the resource's own namespace; an
+                  OperatorContext in another namespace may be used only when it carries the label
+                  tyk.tyk.io/allow-cross-namespace: "true". Immutable.
+                properties:
+                  name:
+                    description: k8s resource name
+                    type: string
+                  namespace:
+                    description: |-
+                      The k8s namespace of the resource being targeted. When omitted this will be
+                      set to the namespace of the object that is being reconciled.
+                    type: string
+                required:
+                - name
+                type: object
+                x-kubernetes-validations:
+                - message: contextRef is immutable; create a new TykPortalProvider
+                    to target a different Portal
+                  rule: self == oldSelf
+              dashboardKeySecretRef:
+                description: |-
+                  DashboardKeySecretRef names the Secret key holding the Dashboard API key the Portal
+                  uses. The key is never written to status, events or logs. A changed key is pushed
+                  to the Portal.
+                properties:
+                  key:
+                    description: Key in the Secret's data.
+                    maxLength: 253
+                    minLength: 1
+                    type: string
+                  name:
+                    description: Name of the Secret.
+                    maxLength: 253
+                    minLength: 1
+                    type: string
+                required:
+                - key
+                - name
+                type: object
+              dashboardURL:
+                description: |-
+                  DashboardURL is the Tyk Dashboard address the Portal imports policies from, as the
+                  Portal reaches it.
+                minLength: 1
+                type: string
+              deletionPolicy:
+                description: |-
+                  DeletionPolicy says what happens to other objects when this resource is deleted,
+                  with one field per kind of object (decision 0022).
+                properties:
+                  securityPolicies:
+                    description: |-
+                      SecurityPolicies says what happens to SecurityPolicy resources whose tags match
+                      policiesTags when this resource is deleted, because the Portal then deletes their
+                      Dashboard policies. Reject keeps this resource while such a SecurityPolicy exists.
+                      Restore deletes the provider and puts the policies back. Cascade deletes those
+                      SecurityPolicy resources in this namespace, and restores and labels the ones in
+                      other namespaces. When unset, the operator setting
+                      TYK_OPERATOR_PORTAL_PROVIDERDELETIONPOLICY applies, and Reject when that is unset.
+                    enum:
+                    - Restore
+                    - Reject
+                    - Cascade
+                    type: string
+                type: object
+              gateway:
+                description: Gateway is the Gateway address the Portal shows developers.
+                type: string
+              insecureSkipVerify:
+                description: InsecureSkipVerify turns off TLS verification of the
+                  Dashboard connection.
+                type: boolean
+              orgID:
+                description: OrgID is the Dashboard organisation the Portal imports
+                  from.
+                minLength: 1
+                type: string
+              policiesTags:
+                description: |-
+                  PoliciesTags selects the Dashboard policies the Portal imports as products and
+                  plans: every policy with one of these tags. Each tag may be used by one
+                  TykPortalProvider only. Immutable, because the Portal unpublishes the products and
+                  plans of a removed tag.
+                items:
+                  description: PortalPolicyTag is a Dashboard policy tag.
+                  maxLength: 255
+                  minLength: 1
+                  type: string
+                maxItems: 50
+                minItems: 1
+                type: array
+                x-kubernetes-list-type: set
+                x-kubernetes-validations:
+                - message: policiesTags is immutable; create a new TykPortalProvider
+                    to change the tags
+                  rule: self == oldSelf
+            required:
+            - dashboardKeySecretRef
+            - dashboardURL
+            - orgID
+            - policiesTags
+            type: object
+            x-kubernetes-validations:
+            - message: contextRef is immutable; create a new TykPortalProvider to
+                target a different Portal
+              rule: has(self.contextRef) == has(oldSelf.contextRef)
+          status:
+            description: TykPortalProviderStatus defines the observed state of TykPortalProvider.
+            properties:
+              cid:
+                description: 'CID is the Portal custom id of the provider: namespace/name,
+                  base64url encoded.'
+                type: string
+              conditions:
+                description: Conditions are Ready, Synced and DashboardConnected.
+                items:
+                  description: Condition contains details for one aspect of the current
+                    state of this API Resource.
+                  properties:
+                    lastTransitionTime:
+                      description: |-
+                        lastTransitionTime is the last time the condition transitioned from one status to another.
+                        This should be when the underlying condition changed.  If that is not known, then using the time when the API field changed is acceptable.
+                      format: date-time
+                      type: string
+                    message:
+                      description: |-
+                        message is a human readable message indicating details about the transition.
+                        This may be an empty string.
+                      maxLength: 32768
+                      type: string
+                    observedGeneration:
+                      description: |-
+                        observedGeneration represents the .metadata.generation that the condition was set based upon.
+                        For instance, if .metadata.generation is currently 12, but the .status.conditions[x].observedGeneration is 9, the condition is out of date
+                        with respect to the current state of the instance.
+                      format: int64
+                      minimum: 0
+                      type: integer
+                    reason:
+                      description: |-
+                        reason contains a programmatic identifier indicating the reason for the condition's last transition.
+                        Producers of specific condition types may define expected values and meanings for this field,
+                        and whether the values are considered a guaranteed API.
+                        The value should be a CamelCase string.
+                        This field may not be empty.
+                      maxLength: 1024
+                      minLength: 1
+                      pattern: ^[A-Za-z]([A-Za-z0-9_,:]*[A-Za-z0-9_])?$
+                      type: string
+                    status:
+                      description: status of the condition, one of True, False, Unknown.
+                      enum:
+                      - "True"
+                      - "False"
+                      - Unknown
+                      type: string
+                    type:
+                      description: type of condition in CamelCase or in foo.example.com/CamelCase.
+                      maxLength: 316
+                      pattern: ^([a-z0-9]([-a-z0-9]*[a-z0-9])?(\.[a-z0-9]([-a-z0-9]*[a-z0-9])?)*/)?(([A-Za-z0-9][-A-Za-z0-9_.]*)?[A-Za-z0-9])$
+                      type: string
+                  required:
+                  - lastTransitionTime
+                  - message
+                  - reason
+                  - status
+                  - type
+                  type: object
+                type: array
+                x-kubernetes-list-map-keys:
+                - type
+                x-kubernetes-list-type: map
+              dashboardKeyVersion:
+                description: |-
+                  DashboardKeyVersion is the resourceVersion of the Dashboard key Secret last sent to
+                  the Portal. A new version means a rotated key, which is pushed.
+                type: string
+              deletionPolicy:
+                description: DeletionPolicy is the deletion policy in use and its
+                  source.
+                properties:
+                  securityPolicies:
+                    description: |-
+                      SecurityPolicies is the policy in use for matching SecurityPolicy resources and where
+                      it came from.
+                    properties:
+                      policy:
+                        description: Policy is Restore, Reject or Cascade.
+                        enum:
+                        - Restore
+                        - Reject
+                        - Cascade
+                        type: string
+                      source:
+                        description: Source is Spec, Global (the operator setting)
+                          or Default.
+                        type: string
+                    type: object
+                type: object
+              id:
+                description: ID is the Portal's numeric id of the provider.
+                type: integer
+              lastSyncRequest:
+                description: |-
+                  LastSyncRequest is the last value of the tyk.tyk.io/sync-request annotation the
+                  operator acted on.
+                type: string
+              latestTransaction:
+                description: LatestTransaction provides status information about the
+                  last reconciliation.
+                properties:
+                  error:
+                    description: Error corresponds to the error happened on Tyk API
+                      level, if any.
+                    type: string
+                  status:
+                    description: Status corresponds to the status of the last transaction.
+                    type: string
+                  time:
+                    description: Time corresponds to the time of last transaction.
+                    format: date-time
+                    type: string
+                type: object
+            type: object
+        required:
+        - spec
+        type: object
+    served: true
+    storage: true
+    subresources:
+      status: {}
+---
+apiVersion: apiextensions.k8s.io/v1
+kind: CustomResourceDefinition
+metadata:
+  annotations:
+    controller-gen.kubebuilder.io/version: v0.22.0
+  name: tykportalteams.tyk.tyk.io
+spec:
+  group: tyk.tyk.io
+  names:
+    categories:
+    - tyk
+    kind: TykPortalTeam
+    listKind: TykPortalTeamList
+    plural: tykportalteams
+    shortNames:
+    - tykteams
+    singular: tykportalteam
+  scope: Namespaced
+  versions:
+  - additionalPrinterColumns:
+    - jsonPath: .spec.displayName
+      name: Display Name
+      type: string
+    - jsonPath: .status.id
+      name: Portal ID
+      priority: 1
+      type: integer
+    - jsonPath: .status.conditions[?(@.type=="Ready")].status
+      name: Ready
+      type: string
+    - jsonPath: .status.conditions[?(@.type=="Ready")].reason
+      name: Reason
+      type: string
+    - jsonPath: .status.latestTransaction.status
+      name: SyncStatus
+      type: string
+    name: v1alpha1
+    schema:
+      openAPIV3Schema:
+        description: |-
+          TykPortalTeam is a team in one Tyk Developer Portal organisation: a group of the
+          organisation's developers, used as a catalogue audience. The operator does not manage
+          its members, and never manages the organisation's Default team.
+        properties:
+          apiVersion:
+            description: |-
+              APIVersion defines the versioned schema of this representation of an object.
+              Servers should convert recognized schemas to the latest internal value, and
+              may reject unrecognized values.
+              More info: https://git.k8s.io/community/contributors/devel/sig-architecture/api-conventions.md#resources
+            type: string
+          kind:
+            description: |-
+              Kind is a string value representing the REST resource this object represents.
+              Servers may infer this from the endpoint the client submits requests to.
+              Cannot be updated.
+              In CamelCase.
+              More info: https://git.k8s.io/community/contributors/devel/sig-architecture/api-conventions.md#types-kinds
+            type: string
+          metadata:
+            type: object
+          spec:
+            description: TykPortalTeamSpec defines the desired state of TykPortalTeam.
+            properties:
+              contextRef:
+                description: |-
+                  Context names the OperatorContext that holds the Developer Portal address and
+                  token (portal_url and portal_auth). Only with organisationID; with organisationRef
+                  the team uses the organisation's. It defaults to the resource's own namespace; an
+                  OperatorContext in another namespace may be used only when it carries the label
+                  tyk.tyk.io/allow-cross-namespace: "true". Unset means the operator's default
+                  connection. Immutable.
+                properties:
+                  name:
+                    description: k8s resource name
+                    type: string
+                  namespace:
+                    description: |-
+                      The k8s namespace of the resource being targeted. When omitted this will be
+                      set to the namespace of the object that is being reconciled.
+                    type: string
+                required:
+                - name
+                type: object
+                x-kubernetes-validations:
+                - message: contextRef is immutable; create a new TykPortalTeam to
+                    target a different Portal
+                  rule: self == oldSelf
+              deletionPolicy:
+                description: |-
+                  DeletionPolicy says what happens to the Portal team when this resource is deleted.
+                  The Portal does not move the members of a deleted team to the Default team
+                  (TT-19542).
+                properties:
+                  portal:
+                    description: |-
+                      Portal is Delete (the default when unset) or Orphan. Orphan removes the finalizer
+                      without calling the Portal and leaves the Portal record in place; applying the same
+                      resource again, in this or another cluster, takes that record over. Set Orphan only
+                      for a cluster migration, and remove it afterwards.
+                    enum:
+                    - Delete
+                    - Orphan
+                    type: string
+                type: object
+              displayName:
+                description: |-
+                  DisplayName is the team's name in the Portal, sent as written. The Portal keeps
+                  names unique within an organisation, comparing case and spaces exactly: a name
+                  another team of the organisation holds is reported with reason NameConflict. A
+                  change renames the team.
+                maxLength: 255
+                pattern: \S
+                type: string
+              organisationID:
+                description: |-
+                  OrganisationID is the Organisation's custom id in the Portal (not its numeric id),
+                  for an organisation the operator does not manage. Immutable.
+                maxLength: 255
+                minLength: 1
+                type: string
+                x-kubernetes-validations:
+                - message: organisationID is the Organisation's custom id, not its
+                    numeric id
+                  rule: '!self.matches(''^[0-9]+$'')'
+                - message: organisationID cannot be . or ..
+                  rule: self != '.' && self != '..'
+                - message: organisationID is immutable
+                  rule: self == oldSelf
+              organisationRef:
+                description: |-
+                  OrganisationRef names a TykPortalOrganisation in the same namespace. The team is
+                  written once that organisation is in the Portal, through its connection
+                  (its contextRef, or the operator's default). Immutable.
+                properties:
+                  name:
+                    description: Name of the referenced object.
+                    maxLength: 253
+                    minLength: 1
+                    type: string
+                required:
+                - name
+                type: object
+                x-kubernetes-validations:
+                - message: organisationRef is immutable
+                  rule: self == oldSelf
+            required:
+            - displayName
+            type: object
+            x-kubernetes-validations:
+            - message: exactly one of organisationRef or organisationID must be set
+              rule: has(self.organisationRef) != has(self.organisationID)
+            - message: organisationRef and organisationID are immutable; delete and
+                recreate the TykPortalTeam to move it to another organisation
+              rule: has(self.organisationRef) == has(oldSelf.organisationRef) && has(self.organisationID)
+                == has(oldSelf.organisationID)
+            - message: contextRef is taken from the referenced TykPortalOrganisation
+              rule: '!has(self.organisationRef) || !has(self.contextRef)'
+            - message: contextRef is immutable; create a new TykPortalTeam to target
+                a different Portal
+              rule: has(self.contextRef) == has(oldSelf.contextRef)
+          status:
+            description: TykPortalTeamStatus defines the observed state of TykPortalTeam.
+            properties:
+              cid:
+                description: |-
+                  CID is the Portal custom id of the team: namespace/name, base64url encoded. A
+                  catalogue audience names the team by it.
+                type: string
+              conditions:
+                description: Conditions are Ready, ResolvedRefs and Synced.
+                items:
+                  description: Condition contains details for one aspect of the current
+                    state of this API Resource.
+                  properties:
+                    lastTransitionTime:
+                      description: |-
+                        lastTransitionTime is the last time the condition transitioned from one status to another.
+                        This should be when the underlying condition changed.  If that is not known, then using the time when the API field changed is acceptable.
+                      format: date-time
+                      type: string
+                    message:
+                      description: |-
+                        message is a human readable message indicating details about the transition.
+                        This may be an empty string.
+                      maxLength: 32768
+                      type: string
+                    observedGeneration:
+                      description: |-
+                        observedGeneration represents the .metadata.generation that the condition was set based upon.
+                        For instance, if .metadata.generation is currently 12, but the .status.conditions[x].observedGeneration is 9, the condition is out of date
+                        with respect to the current state of the instance.
+                      format: int64
+                      minimum: 0
+                      type: integer
+                    reason:
+                      description: |-
+                        reason contains a programmatic identifier indicating the reason for the condition's last transition.
+                        Producers of specific condition types may define expected values and meanings for this field,
+                        and whether the values are considered a guaranteed API.
+                        The value should be a CamelCase string.
+                        This field may not be empty.
+                      maxLength: 1024
+                      minLength: 1
+                      pattern: ^[A-Za-z]([A-Za-z0-9_,:]*[A-Za-z0-9_])?$
+                      type: string
+                    status:
+                      description: status of the condition, one of True, False, Unknown.
+                      enum:
+                      - "True"
+                      - "False"
+                      - Unknown
+                      type: string
+                    type:
+                      description: type of condition in CamelCase or in foo.example.com/CamelCase.
+                      maxLength: 316
+                      pattern: ^([a-z0-9]([-a-z0-9]*[a-z0-9])?(\.[a-z0-9]([-a-z0-9]*[a-z0-9])?)*/)?(([A-Za-z0-9][-A-Za-z0-9_.]*)?[A-Za-z0-9])$
+                      type: string
+                  required:
+                  - lastTransitionTime
+                  - message
+                  - reason
+                  - status
+                  - type
+                  type: object
+                type: array
+                x-kubernetes-list-map-keys:
+                - type
+                x-kubernetes-list-type: map
+              id:
+                description: ID is the Portal's numeric id of the team.
+                type: integer
+              latestTransaction:
+                description: LatestTransaction provides status information about the
+                  last reconciliation.
+                properties:
+                  error:
+                    description: Error corresponds to the error happened on Tyk API
+                      level, if any.
+                    type: string
+                  status:
+                    description: Status corresponds to the status of the last transaction.
+                    type: string
+                  time:
+                    description: Time corresponds to the time of last transaction.
+                    format: date-time
+                    type: string
+                type: object
+            type: object
+        required:
+        - spec
+        type: object
+    served: true
+    storage: true
+    subresources:
+      status: {}
+---
+apiVersion: apiextensions.k8s.io/v1
+kind: CustomResourceDefinition
+metadata:
+  annotations:
+    controller-gen.kubebuilder.io/version: v0.22.0
   name: tykrulesets.tyk.tyk.io
 spec:
   group: tyk.tyk.io
@@ -7215,76 +10069,154 @@ spec:
                                 condition wire format.
                               properties:
                                 "on":
-                                  description: On controls whether all or any configured
-                                    options must match.
+                                  description: |-
+                                    On controls how the configured match options combine. `all` requires
+                                    every option to match; `any` requires only one. An empty value behaves
+                                    as `all`.
                                   type: string
                                 options:
-                                  description: Options matches request attributes
-                                    using regular expressions.
+                                  description: |-
+                                    Options holds the match rules evaluated against the request. At least
+                                    one match type must be configured, or the condition fails validation.
+                                    For access conditions, a repeated header or query parameter matches
+                                    only if every value matches `match_rx`. With `reverse` set, a rule is
+                                    satisfied when the header, parameter, metadata key or context variable
+                                    is absent, or when no value matches; for path parts, when no part
+                                    matches; for the payload, when the body does not match.
                                   properties:
                                     header_matches:
                                       additionalProperties:
+                                        description: |-
+                                          Match rule evaluated against the request value named by its key (the header,
+                                          query parameter, session metadata key or context variable). For path parts
+                                          the key is not used to select a specific part: the rule is tested against
+                                          all parts.
                                         properties:
                                           match_rx:
+                                            description: Regular expression tested
+                                              against the value.
                                             type: string
                                           reverse:
+                                            description: When true, inverts the match.
+                                              Defaults to false.
                                             type: boolean
                                         required:
                                         - match_rx
                                         type: object
+                                      description: |-
+                                        Maps an HTTP header name to a match rule tested against that header's
+                                        value. Header names are matched case insensitively.
                                       type: object
                                     path_part_matches:
                                       additionalProperties:
+                                        description: |-
+                                          Match rule evaluated against the request value named by its key (the header,
+                                          query parameter, session metadata key or context variable). For path parts
+                                          the key is not used to select a specific part: the rule is tested against
+                                          all parts.
                                         properties:
                                           match_rx:
+                                            description: Regular expression tested
+                                              against the value.
                                             type: string
                                           reverse:
+                                            description: When true, inverts the match.
+                                              Defaults to false.
                                             type: boolean
                                         required:
                                         - match_rx
                                         type: object
+                                      description: |-
+                                        A set of match rules tested against every "/"-separated part of the
+                                        request path. The map key is not used to select which part is checked;
+                                        each rule is tested against all parts.
                                       type: object
                                     payload_matches:
+                                      description: A single match rule tested against
+                                        the entire raw request body.
                                       properties:
                                         match_rx:
+                                          description: Regular expression tested against
+                                            the value.
                                           type: string
                                         reverse:
+                                          description: When true, inverts the match.
+                                            Defaults to false.
                                           type: boolean
                                       required:
                                       - match_rx
                                       type: object
                                     query_val_matches:
                                       additionalProperties:
+                                        description: |-
+                                          Match rule evaluated against the request value named by its key (the header,
+                                          query parameter, session metadata key or context variable). For path parts
+                                          the key is not used to select a specific part: the rule is tested against
+                                          all parts.
                                         properties:
                                           match_rx:
+                                            description: Regular expression tested
+                                              against the value.
                                             type: string
                                           reverse:
+                                            description: When true, inverts the match.
+                                              Defaults to false.
                                             type: boolean
                                         required:
                                         - match_rx
                                         type: object
+                                      description: |-
+                                        Maps a query parameter name to a match rule tested against that
+                                        parameter's value. Parameter names are case sensitive.
                                       type: object
                                     request_context_matches:
                                       additionalProperties:
+                                        description: |-
+                                          Match rule evaluated against the request value named by its key (the header,
+                                          query parameter, session metadata key or context variable). For path parts
+                                          the key is not used to select a specific part: the rule is tested against
+                                          all parts.
                                         properties:
                                           match_rx:
+                                            description: Regular expression tested
+                                              against the value.
                                             type: string
                                           reverse:
+                                            description: When true, inverts the match.
+                                              Defaults to false.
                                             type: boolean
                                         required:
                                         - match_rx
                                         type: object
+                                      description: |-
+                                        Maps the name of a context variable, exposed elsewhere as
+                                        `$tyk_context.<name>`, such as `remote_addr` or `request_id`, to a match
+                                        rule tested against that variable's value. Only works with string
+                                        values. Requires `enable_context_vars` on the API.
                                       type: object
                                     session_meta_matches:
                                       additionalProperties:
+                                        description: |-
+                                          Match rule evaluated against the request value named by its key (the header,
+                                          query parameter, session metadata key or context variable). For path parts
+                                          the key is not used to select a specific part: the rule is tested against
+                                          all parts.
                                         properties:
                                           match_rx:
+                                            description: Regular expression tested
+                                              against the value.
                                             type: string
                                           reverse:
+                                            description: When true, inverts the match.
+                                              Defaults to false.
                                             type: boolean
                                         required:
                                         - match_rx
                                         type: object
+                                      description: |-
+                                        Maps a session metadata key, exposed elsewhere as `$tyk_meta.<name>`, to
+                                        a match rule tested against that metadata value. Only works with string
+                                        values.
                                       type: object
                                   type: object
                               required:
@@ -7494,10 +10426,15 @@ spec:
                     kind:
                       default: ApiDefinition
                       description: |-
-                        Kind represents the kind of the linked API Definition resource.
-                        It can be "ApiDefinition", "TykOasApiDefinition", "TykStreamsApiDefinition",
-                        "TykMcpProxyDefinition" or "HTTPRoute" (case sensitive way).
-                        By default, Kind is set to "ApiDefinition".
+                        Kind of the linked API Definition resource, case sensitive. Defaults to
+                        `ApiDefinition`. Use `TykOasApiDefinition` for a Tyk OAS API Definition,
+                        `TykStreamsApiDefinition` for a Tyk Streams API Definition,
+                        `TykMcpProxyDefinition` for a Tyk MCP Proxy Definition, `ApiDefinition`
+                        for a Tyk Classic API Definition, or `HTTPRoute` for every API
+                        definition synthesized from a Gateway API HTTPRoute. One `HTTPRoute`
+                        entry expands to one access right per synthesized API definition (one
+                        per path group, effective domain, and accepted parentRef), not one per
+                        route.
                       enum:
                       - ApiDefinition
                       - TykOasApiDefinition
