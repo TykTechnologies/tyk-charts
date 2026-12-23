@@ -16,6 +16,6 @@ dependencies:
   version: 5.5.1
 - name: tyk-operator
   repository: file://../components/tyk-operator
-  version: 1.6.0
-digest: sha256:b4aca114825c6130ef7f9a50765df488457a5f75ce3296dacb7536ee51001982
-generated: "2026-12-18T15:30:36.550657+02:00"
+  version: 1.7.0
+digest: sha256:f78eeb8bf10f6df1d22492c5b1bb485c53e382b96e6fd4a36239ed4bc6d00884
+generated: "2026-12-23T17:27:59.575914+01:00"
