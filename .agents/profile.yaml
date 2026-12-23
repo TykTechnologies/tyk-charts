@@ -1,0 +1,43 @@
+# Facts about the Tyk Helm charts for Tyk's shared engineering commands. Rules stay in AGENTS.md.
+# This repository is public: no customer names, secrets or internal links here.
+schema: project-profile-v1
+contract_version: 2
+product: Tyk Helm Charts
+jira:
+  project: TT
+  component: Tyk Charts
+repositories:
+  - TykTechnologies/tyk-charts
+base_branches:
+  - main
+linked_repos:
+  # Its release workflow writes components/tyk-operator and tyk-operator-crds here.
+  - TykTechnologies/tyk-operator-internal
+  # The images of the bootstrap jobs.
+  - TykTechnologies/tyk-k8s-bootstrap
+  # The images of the component charts.
+  - TykTechnologies/tyk
+  - TykTechnologies/tyk-analytics
+  - TykTechnologies/tyk-pump
+  - TykTechnologies/tyk-sink
+  - TykTechnologies/portal
+  - TykTechnologies/tyk-docs
+docs:
+  guide: AGENTS.md
+  topics: docs/agents/
+  public: TykTechnologies/tyk-docs:product-stack/tyk-charts/
+review:
+  lenses: [correctness, tests, security, compatibility]
+  known_failing_checks:
+    - name: unit-test
+      why: Explained only when the job stops at "Set up unit tests" with "plugin source does not support verification", so no suite ran; then run the suites as docs/agents/testing.md says and use that result. A failing suite or a failing "Update dependencies" step is real.
+    - name: Visor
+      why: The AI reviewer's lenses fail when they post findings. Read and answer the findings; a red lens is review feedback, not a broken build.
+    - name: validate
+      why: The Jira linter. Explained only on the operator release sync, whose branch starts with operator-release-; the workflow that opens it sets a title and branch without a ticket key.
+    - name: dep-guard
+      why: Explained only when skipped on a push to main or on a draft; it runs on pull requests only.
+    - name: process-changes
+      why: Explained only when skipped, which means no operator template change was detected. A failed one is real.
+    - name: release-charts
+      why: Explained only when skipped, because no chart version changed in the merge. A failed one means a chart was not published.
