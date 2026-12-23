@@ -12,6 +12,19 @@ To install the Tyk Data Plane using this Helm chart, follow the instructions pro
 For configuration options and customization, refer to the Tyk Official Docs site.
 - [Tyk Data Plane Configuration](https://tyk.io/docs/product-stack/tyk-charts/tyk-data-plane-chart/#configuration)
 
+#### Override the Gateway startup command and arguments
+
+Pass the [Gateway startup overrides](../components/tyk-gateway/README.md#override-the-gateway-startup-command-and-arguments)
+through the `tyk-gateway` subchart. These example values start the Gateway
+binary directly.
+
+```yaml
+tyk-gateway:
+  gateway:
+    command: ["/opt/tyk-gateway/tyk"]
+    args: ["--conf=/opt/tyk-gateway/tyk.conf"]
+```
+
 ### Upgrade notes
 The `runAsUser` defaults have been removed from the pod- and container-level security contexts while
 `runAsNonRoot: true` is retained, so kubelet now relies on the image's `USER` directive.
