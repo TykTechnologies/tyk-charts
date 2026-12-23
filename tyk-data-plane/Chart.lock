@@ -1,9 +1,9 @@
 dependencies:
 - name: tyk-gateway
   repository: file://../components/tyk-gateway
-  version: 5.5.0
+  version: 5.5.1
 - name: tyk-pump
   repository: file://../components/tyk-pump
-  version: 5.5.0
-digest: sha256:99a6651028100f8704240ceac5451f1790a974bdfc882360ed0564bd0d7d2f0e
-generated: "2026-10-28T15:09:50.967512Z"
+  version: 5.5.1
+digest: sha256:dfd80710b6287837e0ce22a7fa125330e70803158cb0a7beefe5768baabca544
+generated: "2026-12-18T15:30:39.554351+02:00"
