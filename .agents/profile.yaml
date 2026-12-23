@@ -29,8 +29,6 @@ docs:
 review:
   lenses: [correctness, tests, security, compatibility]
   known_failing_checks:
-    - name: unit-test
-      why: Explained only when the job stops at "Set up unit tests" with "plugin source does not support verification", so no suite ran; then run the suites as docs/agents/testing.md says and use that result. A failing suite or a failing "Update dependencies" step is real.
     - name: Visor
       why: The AI reviewer's lenses fail when they post findings. Read and answer the findings; a red lens is review feedback, not a broken build.
     - name: validate

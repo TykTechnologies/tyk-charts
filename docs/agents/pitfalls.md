@@ -9,7 +9,6 @@ How to write tests is in [testing.md](testing.md).
 
 ## CI
 
-- **`unit-test` can fail before any test runs.** With Helm 4 on the runner, installing the plugin stops with "plugin source does not support verification". Read the log: if that is the error, no suite ran, so run them locally and report the result. Any other failure is real.
 - **"can't get a valid version for ... subchart" is a version pin.** A component's version and an umbrella chart's pin differ, and lint, unit, smoke and integration jobs all fail together. Fix the pin and `Chart.lock`, not the jobs.
 - **Visor's lenses fail when they post findings.** A red lens is review feedback, not a broken build.
 - **`validate` fails on the Operator's sync pull requests**, which carry no ticket key. On any other pull request it is real.
