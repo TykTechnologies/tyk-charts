@@ -10,6 +10,21 @@ replicaCount: 1
 # can remove the Tyk APIs and finalizers it added. With the flag off,
 # nothing removes them.
 enableGatewayAPI: false
+# portal holds settings for the Developer Portal resources (TykPortalProduct,
+# TykPortalProvider, TykPortalPlan).
+portal:
+  # resyncInterval is how often a Portal resource is read back from the Portal
+  # when nothing changed in Kubernetes, so a change made in the Portal is
+  # corrected. A duration string such as "15m"; "0" turns the recheck off.
+  # Sets TYK_OPERATOR_PORTAL_RESYNCINTERVAL.
+  resyncInterval: "15m"
+  # providerDeletionPolicy is the deletionPolicy.securityPolicies of a
+  # TykPortalProvider that does not set one: Restore, Reject or Cascade. Empty
+  # means Reject. Sets TYK_OPERATOR_PORTAL_PROVIDERDELETIONPOLICY.
+  providerDeletionPolicy: ""
+  # providerTimeout bounds each TykPortalProvider create, update and sync call to
+  # the Portal. A duration string. Sets TYK_OPERATOR_PORTAL_PROVIDERTIMEOUT.
+  providerTimeout: "10s"
 # loads environment variables to the operator.
 envFrom:
   - secretRef:
@@ -26,7 +41,7 @@ envVars:
 image:
   repository: tykio/tyk-operator
   pullPolicy: IfNotPresent
-  tag: "v1.6.0"
+  tag: "v1.7.0"
 # specify imagePullSecrets for ServiceAccount
 imagePullSecrets: []
 nameOverride: ""
